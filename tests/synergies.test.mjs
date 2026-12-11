@@ -49,3 +49,25 @@ test("le lait de coco ou le beurre ne comptent pas comme la bonne graisse de l'a
   assert.ok(s, "suggestion attendue");
   assert.match(s.missing[0].label, /olive ou de colza/);
 });
+
+test("faux positifs signalés par la relecture : aucun déclenchement", () => {
+  const ra = { ra: true, thyroid: true };
+  const none = (txt, id) => {
+    const a = analyzeSynergies(normalizeText(txt), ra);
+    assert.ok(![...a.present, ...a.suggest, ...a.conflicts].some((x) => x.id === id), `${id} déclenché par « ${txt} »`);
+  };
+  none("Salade de lentilles, vinaigre de cidre", "alcool-methotrexate");
+  none("Pain à la levure de bière", "alcool-methotrexate");
+  none("Boisson sans alcool", "alcool-methotrexate");
+  none("Choisissez un chocolat sans lait", "levothyrox");
+  none("Boisson végétale sans soja, lécithine de soja", "levothyrox");
+  none("Lentilles corail au lait de coco", "calcium-fer");
+  none("Lentilles, 1 cuillère à café de cumin, 1 c. à café de sel", "the-fer");
+  const a = analyzeSynergies(normalizeText("Curcuma, poivre noir et une noix de beurre"));
+  assert.ok(a.suggest.some((x) => x.id === "curcuma-poivre"), "une noix de beurre n'est pas une bonne graisse");
+});
+
+test("vrais cas toujours détectés", () => {
+  const a = analyzeSynergies(normalizeText("Verre de vin rouge, lentilles, lait demi-écrémé, café"), { ra: true, thyroid: true });
+  for (const id of ["alcool-methotrexate", "levothyrox", "calcium-fer", "the-fer"]) assert.ok(a.conflicts.some((x) => x.id === id), id);
+});

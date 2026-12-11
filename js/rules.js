@@ -126,7 +126,7 @@ export const ADDITIVE_RULES = [
   { codes: ["e171"], name: "Dioxyde de titane", delta: -5, source: "e171",
     why: "Interdit dans l'UE depuis 2022 : l'EFSA ne peut plus exclure qu'il endommage l'ADN (génotoxicité) ; des effets sur la muqueuse intestinale sont aussi décrits chez l'animal." },
   { codes: ["e950", "e951", "e954", "e955", "e962"], name: "Édulcorants artificiels", delta: -4, source: "suez",
-    why: "Dans un essai, la saccharine (E954) et le sucralose (E955) ont modifié le microbiote et la réponse glycémique chez une partie des personnes ; les autres édulcorants sont pénalisés par précaution." },
+    why: "Dans un essai, les quatre édulcorants testés (dont l'aspartame) ont modifié le microbiote, et la saccharine (E954) et le sucralose (E955) ont aussi dégradé la réponse glycémique chez une partie des personnes." },
 ];
 export const ADDITIVES_CAP = -18;
 
@@ -169,7 +169,7 @@ export const INGREDIENT_RULES = [
     re: /huile de (colza|noix|lin|cameline)|rapeseed oil|canola oil|linseed oil/,
     why: "Riches en acide alpha-linolénique (oméga-3)." },
   { id: "nuts-seeds", kind: "anti", delta: 3, source: "dii", label: "Fruits à coque et graines",
-    re: /(?<!huile de )\bnoix\b(?! de coco)|\bamandes?\b|\bnoisettes?\b|\bpistaches?\b|graines de (lin|chia|courge|tournesol)|\bwalnuts?\b|\balmonds?\b/,
+    re: /(?<!huile de )\bnoix\b(?! de (coco|muscade|beurre|saint-jacques|st-jacques|veau|jambon))|\bamandes?\b|\bnoisettes?\b|\bpistaches?\b|graines de (lin|chia|courge|tournesol)|\bwalnuts?\b|\balmonds?\b/,
     why: "Magnésium, vitamine E et bons acides gras." },
   { id: "vegetables", kind: "anti", delta: 3, source: "dii", label: "Légumes verts ou orangés",
     re: /\bepinards?\b|\bchoux?\b|\bbrocolis?\b|\bkale\b|\bcarottes?\b|\bpotiron\b|\bcourges?\b|patate douce|\bpoivrons?\b|\bspinach\b|\bbroccoli\b|\bcarrots?\b/,

@@ -73,4 +73,15 @@ Limite : le vérificateur n'a pu ouvrir aucun site ; ses verdicts reposent sur d
 
 ### Relecture des corrections
 
-En cours.
+Un quatrième agent indépendant a relu les corrections ci-dessus. Points corrigés :
+
+- Fausses alertes dans la détection des associations : « cuillère à café » (café), « vinaigre de cidre », « levure de bière », « sans alcool » (alcool), « sans lait », « lait de coco » (lait), « sans soja », « lécithine de soja » (soja), « noix de beurre », « noix de muscade », « noix de coco » (noix). Tests de non-régression ajoutés, plus des tests qui vérifient que les vrais cas sont toujours détectés.
+- Lécithine et huile de soja : plus de pénalité « pauvre en iode » (le soja ne contient pas d'iode ; seule la consigne des protocoles est rappelée).
+- Lévothyroxine : délais alignés sur les recommandations de l'ATA (comprimé 30 à 60 min avant le petit-déjeuner, ou au coucher au moins 3 h après le dîner ; café au moins 60 min après ; calcium, fer, antiacides à 4 h).
+- Association fer + viande : limitée à la volaille et au poisson, et jamais suggérée.
+- Textes nuancés : phytates (le trempage réduit, ne supprime pas), gingembre + curcuma (préliminaire), pamplemousse et agrumes apparentés (pomelo, orange amère), édulcorants, acides gras trans (surtout d'origine animale depuis le plafond européen de 2021).
+- Recettes : notes sur l'étiquette (ni lait, ni sel iodé, ni sel de mer) pour le pain complet, le bouillon et les galettes de riz ; le sel de mer n'est plus choisi comme « sel non iodé ».
+
+Points gardés : aucun point « faux » ou « dangereux » restant. Limite : les agents n'ont pas pu ouvrir PubMed (réseau de la session) ; leurs avis reposent sur des résumés de recherche web et leurs connaissances.
+
+Tests : 36 tests unitaires et parcours complet e2e réussis.

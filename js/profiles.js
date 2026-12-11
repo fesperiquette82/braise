@@ -218,7 +218,7 @@ export function applyProfiles(factors, ctx, profileIn) {
       info("thy-soy", "Soja", "Le soja peut réduire l'absorption du Levothyrox : à consommer à distance de la prise.");
     }
     if (/\bcafe\b|\bcoffee\b|cafeine|caffeine|espresso/.test(text) || cats.includes("en:coffees")) {
-      info("thy-coffee", "Café", "Le café pris avec le comprimé réduit son absorption : attendez 30 à 60 minutes.");
+      info("thy-coffee", "Café", "Le café pris avec le comprimé réduit son absorption : attendez au moins 60 minutes après la prise.");
     }
     const calcium = num(n["calcium_100g"]);
     if ((calcium !== null && calcium > 0.3) || cats.includes("en:dairies") || allergens.includes("en:milk")) {
@@ -232,7 +232,7 @@ export function applyProfiles(factors, ctx, profileIn) {
     if (fib !== null && fib >= 6) {
       info("thy-fiber", "Riche en fibres", "Beaucoup de fibres au petit-déjeuner peut diminuer l'absorption ; gardez des habitudes régulières.");
     }
-    if (/\bnoix\b(?! de (muscade|coco))|walnut/.test(text)) {
+    if (/\bnoix\b(?! de (muscade|coco|beurre|saint-jacques|st-jacques|veau|jambon|cajou|pecan|macadamia)| du bresil)|walnut/.test(text)) {
       info("thy-walnut", "Noix", "Les noix figurent parmi les aliments qui peuvent gêner l'absorption de la lévothyroxine : gardez des habitudes régulières.");
     }
     if (/pamplemousse|grapefruit/.test(text)) {
@@ -243,12 +243,13 @@ export function applyProfiles(factors, ctx, profileIn) {
       const io = (id, label, detail) => out.push(f("pro", id, label, -10, detail,
         "À éviter pendant le régime pauvre en iode qui précède l'iode radioactif.", "lowIodine"));
       if (/sel iode|iodized salt|iodure|iodate/.test(text)) io("iod-salt", "Sel iodé", "Dans les ingrédients");
-      else if (/sel (de mer|marin)|fleur de sel|sea salt/.test(text)) io("iod-seasalt", "Sel de mer", "Le sel de mer est exclu du régime pauvre en iode");
+      else if (/sel (de mer|marin)|fleur de sel|sea salt|guerande|camargue|noirmoutier/.test(text)) io("iod-seasalt", "Sel de mer", "Le sel de mer est exclu du régime pauvre en iode");
       if (/\balgues?\b|kombu|wakame|nori|varech|kelp|agar/.test(text) || additives.some((a) => /^e40[0-7]/.test(a))) {
         io("iod-seaweed", "Algues ou dérivés", "Algues ou additifs issus d'algues (E400–E407)");
       }
-      if (allergens.includes("en:soybeans") || /\bsoja\b|\bsoy\b|\btofu\b/.test(text)) {
-        io("iod-soy", "Soja", "L'American Thyroid Association conseille d'éviter ou de limiter le soja avant l'iode radioactif");
+      if (/(?<!sans |lecithine de |huile de )\bsoja\b|\btofu\b|edamame|tempeh|(?<!soy )\bsoy\b(?! lecithin| oil)/.test(text)) {
+        out.push(f("pro", "iod-soy", "Soja", -5, "Tofu, boisson ou sauce soja…",
+          "Le soja ne contient pas d'iode, mais l'American Thyroid Association conseille de l'éviter ou de le limiter avant l'iode radioactif (il pourrait réduire la captation de l'iode, d'après des études chez l'animal). La lécithine et l'huile de soja sont admises.", "lowIodine"));
       }
       if (allergens.includes("en:fish") || allergens.includes("en:crustaceans") || allergens.includes("en:molluscs")) {
         io("iod-seafood", "Produits de la mer", "Poissons, crustacés ou mollusques");

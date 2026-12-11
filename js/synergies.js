@@ -27,11 +27,16 @@ export const SYNERGY_SOURCES = {
   mtxAlcohol: { label: "Recommandations sur l'alcool et le méthotrexate dans la polyarthrite", url: pubmed("methotrexate alcohol consumption liver rheumatoid arthritis") },
 };
 
-// Motifs partagés. « cuillère à café » ne doit pas compter comme du café.
-const COFFEE = /(?<!cuillere a |cuilleres a |c\. a )\bcafe\b/;
-const GOOD_FAT = /huile (d'|de )?(olive|colza|noix|lin)|avocat|\bnoix\b(?! de (muscade|coco))|amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame/;
-const PLANT_IRON = /lentille|pois chiche|haricots? (blancs?|rouges?|noirs?|secs?|coco)|tofu|quinoa|sarrasin|graines de courge/;
 const join = (...res) => new RegExp(res.map((r) => r.source).join("|"));
+
+// Motifs partagés. « cuillère à café » ne doit pas compter comme du café.
+const COFFEE = /(?<!cuilleres? a |cuilleree a |cuiller a |cuil\. a |c\. a |c a )\bcafe\b/;
+// « sans lait », « lait de coco »… ne comptent pas comme du lait ; « lécithine de soja » ne compte pas comme du soja.
+const MILK = /(?<!sans )\blait\b(?! de coco| d'amande| d'avoine| de riz| de soja)/;
+const SOY = /(?<!sans |lecithine de |huile de )\bsoja\b/;
+const NOIX = /\bnoix\b(?! de (muscade|coco|beurre|saint-jacques|st-jacques|veau|jambon|cajou|pecan|macadamia)| du bresil)/;
+const GOOD_FAT = join(/huile (d'|de )?(olive|colza|noix|lin)|avocat/, NOIX, /amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame/);
+const PLANT_IRON = /lentille|pois chiche|haricots? (blancs?|rouges?|noirs?|secs?|coco)|tofu|quinoa|sarrasin|graines de courge/;
 
 export const SYNERGIES = [
   {
@@ -39,7 +44,7 @@ export const SYNERGIES = [
     title: "Curcuma + poivre noir + matière grasse",
     anchor: /curcuma|curry en poudre|poudre de curry|colombo/,
     partners: [
-      { re: /poivre(?! de cayenne| de sichuan| rose)/, label: "une pincée de poivre noir" },
+      { re: /poivre(?! de cayenne| de sichuan| rose| de la jamaique| timut)/, label: "une pincée de poivre noir" },
       { re: GOOD_FAT, label: "un peu de bonne graisse (huile d'olive ou de colza, plutôt que beurre ou lait de coco)" },
     ],
     why: "Seul, le curcuma est très peu absorbé. Dans une petite étude ancienne, à forte dose (2 g de curcumine et 20 mg de pipérine), la pipérine du poivre noir a nettement augmenté le passage de la curcumine dans le sang ; d'autres études trouvent un effet bien plus faible. La matière grasse aide aussi. Aux doses de la cuisine, l'effet sur l'inflammation n'a pas été démontré chez l'humain.",
@@ -60,19 +65,19 @@ export const SYNERGIES = [
     id: "fer-vitamine-c",
     title: "Fer végétal + vitamine C",
     anchor: PLANT_IRON,
-    partners: [{ re: /citron(?!nelle)|poivron|kiwi|orange|brocoli|\bchou\b|choux de bruxelles|fraise|cassis|agrume|pamplemousse/, label: "du citron, du poivron cru ou un kiwi en dessert" }],
+    partners: [{ re: /citron(?!nelle)|poivron|kiwi|(?<!fleur d'|courge )\boranges?\b|brocoli|\bchou\b|choux de bruxelles|fraise|cassis|agrume|pamplemousse/, label: "du citron, du poivron cru ou un kiwi en dessert" }],
     why: "Le fer des végétaux est mal absorbé. La vitamine C prise au même repas améliore nettement son absorption, surtout face aux phytates des légumineuses ; sur la durée, l'effet sur les réserves en fer reste modeste. Utile dans les MICI, où l'anémie par manque de fer est fréquente.",
     tip: "Un filet de citron cru sur le plat, du poivron cru ou un kiwi au dessert. Une pincée de persil n'en apporte presque pas, et la cuisson en détruit une partie.",
     evidence: "modérée", source: "ironVitC",
   },
   {
     id: "fer-viande",
-    title: "Fer végétal + un peu de viande, de volaille ou de poisson",
+    title: "Fer végétal + un peu de volaille ou de poisson",
     anchor: PLANT_IRON,
-    partners: [{ re: /poulet|dinde|boeuf|veau|agneau|viande|poisson|sardine|maquereau|saumon|cabillaud|thon|truite/, label: "une petite portion de viande, de volaille ou de poisson" }],
-    why: "Au cours d'un même repas, la viande, la volaille et le poisson augmentent l'absorption du fer des végétaux (le « facteur viande »).",
+    partners: [{ re: /poulet|dinde|volaille|poisson|sardine|maquereau|saumon|cabillaud|thon|truite/, label: "une petite portion de volaille ou de poisson" }],
+    why: "Au cours d'un même repas, la viande, la volaille et le poisson augmentent l'absorption du fer des végétaux (le « facteur viande »). On s'en tient ici à la volaille et au poisson, la viande rouge étant à limiter.",
     tip: "Même une petite quantité suffit, par exemple quelques morceaux de poulet dans une salade de lentilles.",
-    suggestOnly: false, // signalée quand elle est présente, jamais proposée (pour ne pas pousser à ajouter de la viande)
+    neverSuggest: true, // signalée quand elle est présente, jamais proposée (pour ne pas pousser à ajouter de la viande)
     evidence: "modérée", source: "meatFactor",
   },
   {
@@ -80,7 +85,7 @@ export const SYNERGIES = [
     title: "Tremper, germer ou fermenter légumineuses et céréales",
     anchor: /lentille|pois chiche|haricots? (blancs?|rouges?|noirs?|secs?|coco)|pois casses|quinoa|pain complet|avoine|riz complet/,
     partners: [],
-    why: "Les phytates des légumineuses et des céréales complètes gênent l'absorption du fer et du zinc. Le trempage, la germination et la fermentation (pain au levain, tempeh) en éliminent une bonne partie.",
+    why: "Les phytates des légumineuses et des céréales complètes gênent l'absorption du fer et du zinc. Le trempage en retire un peu ; la germination et la fermentation (pain au levain, tempeh) en retirent davantage.",
     tip: "Faites tremper les légumineuses sèches une nuit et jetez l'eau ; préférez le pain au levain.",
     evidence: "solide", source: "phytate",
   },
@@ -119,7 +124,7 @@ export const SYNERGIES = [
     partners: [{ re: /curcuma/, label: "une demi-cuillère de curcuma (avec du poivre)" }],
     why: "Ce sont deux épices étudiées pour leurs effets anti-inflammatoires, et toutes deux bien placées dans le DII. L'intérêt de les associer n'est montré que chez l'animal.",
     tip: "Râpez le gingembre frais et faites-le revenir avec le curcuma et le poivre.",
-    warning: "En compléments (pas en cuisine), le gingembre peut renforcer l'effet des anticoagulants.",
+    warning: "En compléments (pas en cuisine), le gingembre pourrait renforcer l'effet des anticoagulants (données contradictoires) : par précaution, parlez-en à votre médecin.",
     evidence: "préliminaire", source: "gingerTurmeric", caution: { flare: "En poussée, allez-y doucement sur le gingembre, qui peut irriter." },
   },
   {
@@ -163,7 +168,7 @@ export const CONFLICTS = [
     id: "calcium-fer",
     title: "Laitages au même repas qu'un plat riche en fer",
     anchor: join(PLANT_IRON, /epinard|boudin|foie/),
-    with: /yaourt|fromage|\blait\b|skyr|kefir/,
+    with: join(/yaourt|fromage|skyr|kefir/, MILK),
     why: "Le calcium réduit l'absorption du fer au cours d'un repas ; sur la durée, l'effet semble faible.",
     tip: "Si vous manquez de fer, gardez les laitages pour un autre moment de la journée.",
     evidence: "modérée", source: "calciumIron",
@@ -171,17 +176,17 @@ export const CONFLICTS = [
   {
     id: "levothyrox",
     title: "Lévothyroxine : café, soja, laitages, fibres",
-    anchor: join(/tofu|soja|edamame|yaourt|fromage|\blait\b|avoine|son d'avoine|\blin\b/, COFFEE),
+    anchor: join(/tofu|edamame|yaourt|fromage|avoine|son d'avoine|\blin\b/, SOY, MILK, COFFEE),
     with: null,
     profile: "thyroid",
     why: "Le café, le soja, les laitages et les fibres peuvent réduire l'absorption de la lévothyroxine et faire varier votre TSH. Les preuves sont limitées pour la plupart des aliments ; elles sont plus nettes pour le café et les compléments de calcium ou de fer.",
-    tip: "Comprimé à jeun, 30 à 60 minutes avant le petit-déjeuner (ou au coucher, 2 à 3 heures après le dernier repas). Café : 30 à 60 minutes après le comprimé. Compléments de calcium ou de fer, antiacides : 4 heures d'écart. Pour le soja, les laitages et les fibres, le plus important est de garder des habitudes régulières ; refaites contrôler la TSH si vous les changez.",
+    tip: "Comprimé à jeun, 30 à 60 minutes avant le petit-déjeuner (ou au coucher, au moins 3 heures après le dîner). Café : au moins 60 minutes après le comprimé. Compléments de calcium ou de fer, antiacides : 4 heures d'écart. Pour le soja, les laitages et les fibres, le plus important est de garder des habitudes régulières ; refaites contrôler la TSH si vous les changez.",
     evidence: "modérée", source: "levoFood",
   },
   {
     id: "pamplemousse",
-    title: "Pamplemousse et certains médicaments",
-    anchor: /pamplemousse/,
+    title: "Pamplemousse (et pomelo, orange amère) et certains médicaments",
+    anchor: /pamplemousse|pomelo|orange amere|bigarade/,
     with: null,
     why: "Le jus de pamplemousse augmente la quantité de certains médicaments dans le sang, dont le budésonide (utilisé dans les MICI), le tacrolimus, la ciclosporine et certaines statines.",
     tip: "Si vous prenez l'un de ces médicaments, évitez le pamplemousse et demandez conseil à votre pharmacien.",
@@ -190,7 +195,7 @@ export const CONFLICTS = [
   {
     id: "alcool-methotrexate",
     title: "Alcool et méthotrexate",
-    anchor: /\bvin\b|biere|alcool|cidre|aperitif/,
+    anchor: /(?<!vinaigre de |levure de |sans )\b(vins?|bieres?|cidres?|alcool|aperitifs?)\b/,
     with: null,
     profile: "ra",
     why: "Le méthotrexate, souvent prescrit dans la polyarthrite, est toxique pour le foie ; l'alcool augmente ce risque.",
@@ -218,7 +223,7 @@ export function analyzeSynergies(text, profile = {}) {
     const missing = s.partners.filter((p) => !p.re.test(text));
     const cautions = Object.entries(s.caution || {}).filter(([k]) => profile[k]).map(([, msg]) => msg);
     if (s.warning) cautions.push(s.warning);
-    if (missing.length && s.suggestOnly === false) continue;
+    if (missing.length && s.neverSuggest) continue;
     (missing.length ? suggest : present).push({ ...s, missing, cautions });
   }
   const conflicts = CONFLICTS.filter((c) => c.anchor.test(text) && (c.with ? c.with.test(text) : true) && (!c.profile || profile[c.profile]));

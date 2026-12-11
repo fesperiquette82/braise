@@ -205,7 +205,7 @@ export const RECIPES = [
     flare: false, lowIodine: true,
     intro: "Un petit-déjeuner salé riche en fibres et en bons acides gras.",
     items: [
-      { key: "wholemealBread", qty: "2 tranches", note: "régime pauvre en iode : vérifiez l'étiquette (ni lait ni sel iodé)" }, { key: "flax", qty: "1 c. à soupe" },
+      { key: "wholemealBread", qty: "2 tranches", note: "régime pauvre en iode : vérifiez l'étiquette (ni lait, ni sel iodé, ni sel de mer)" }, { key: "flax", qty: "1 c. à soupe" },
       { fresh: "Avocat", qty: "½" }, { fresh: "Citron", qty: "quelques gouttes" },
     ],
     steps: ["Écrasez l'avocat avec le citron, tartinez, parsemez de graines de lin moulues."],
@@ -291,7 +291,7 @@ export const RECIPES = [
     meals: ["collation"],
     flare: false, lowIodine: true,
     intro: "Magnésium et vitamine E des amandes, catéchines du thé vert.",
-    items: [{ key: "almonds", qty: "1 poignée (20 g)" }, { fresh: "Thé vert", qty: "1 tasse", note: "si vous prenez de la lévothyroxine, au moins 30 à 60 minutes après le comprimé" }],
+    items: [{ key: "almonds", qty: "1 poignée (20 g)" }, { fresh: "Thé vert", qty: "1 tasse", note: "si vous prenez de la lévothyroxine, au moins 60 minutes après le comprimé" }],
     steps: ["Faites infuser le thé 2 à 3 minutes dans une eau à 80 °C, servez avec les amandes."],
   },
   {
@@ -301,7 +301,7 @@ export const RECIPES = [
     intro: "Curcuma, gingembre et légumineuses : plusieurs composants anti-inflammatoires du DII dans un même plat.",
     items: [
       { key: "redLentils", qty: "200 g" }, { key: "basmati", qty: "150 g" }, { key: "oliveOil", qty: "1 c. à soupe" },
-      { key: "broth", qty: "1 cube", note: "régime pauvre en iode : choisissez un bouillon sans sel iodé" },
+      { key: "broth", qty: "1 cube", note: "régime pauvre en iode : vérifiez l'étiquette (ni sel iodé, ni sel de mer, ni lait, ni soja)" },
       { fresh: "Oignon, carotte", qty: "1 de chaque" }, { fresh: "Curcuma, gingembre, poivre", qty: "1 c. à café de curcuma" },
     ],
     steps: [
