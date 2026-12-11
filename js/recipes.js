@@ -28,8 +28,8 @@ export const INGREDIENTS = {
   salt: { label: "Sel non iodé", tags: ["en:sea-salts", "en:salts"], name: /\bsel\b/, exclude: /chips|iod|herbamare|aromat|diet|biscuit|poivre|cacahuete|amande|crackers?|caramel|beurre|graines/ },
   almonds: { label: "Amandes nature", tags: ["en:almonds", "en:shelled-almonds"], name: /amande/, exclude: /sale|chocolat|caramel|miel|poudre|effile|puree|lait|boisson|pate|drage|biscuit|fume|tamari|melange/ },
   darkChocolate: { label: "Chocolat noir 70 % minimum", tags: ["en:dark-chocolates-70", "en:extra-dark-chocolates", "en:dark-chocolates"], name: /noir|cacao|dark/, exclude: /lait|praline|caramel|orange|menthe|noisette|amande|fourre|biscuit|\bsel\b|piment|cookie|gateau|dessert|cuisine|patissier|riz souffle|quinoa/ },
-  riceCakes: { label: "Galettes de riz soufflé", tags: ["en:puffed-rice-cakes", "en:rice-cakes"], name: /galette|riz souffle/, exclude: /chocolat|caramel|yaourt|fromage|tomate|paprika|sarrasin|\bmais\b|quinoa|lentille|chia|pois/ },
-  redLentils: { label: "Lentilles corail", tags: ["en:red-lentils", "en:coral-lentils"], name: /corail|lentilles? rouges?|red lentil/, exclude: /cuisine|dahl|dhal|soupe|plat|pates|curry|salade|veloute|farine|chips|galette/ },
+  riceCakes: { label: "Galettes de riz soufflé", tags: ["en:puffed-rice-cakes", "en:rice-cakes"], name: /galette|riz souffle/, exclude: /chocolat|caramel|yaourt|fromage|tomate|paprika|sarrasin|\bmais\b|quinoa|lentille|chia|pois|sesame/ },
+  redLentils: { label: "Lentilles corail", tags: ["en:red-lentils", "en:coral-lentils"], name: /corail|lentilles? rouges?|red lentil/, exclude: /cuisine|dahl|dhal|soupe|plat|pates|curry|salade|veloute|farine|chips|galette|melange|sarrasin|boulg|quinoa|riz/ },
   sandwichBread: { label: "Pain de mie nature", tags: ["en:white-sandwich-breads", "en:sandwich-breads", "en:sliced-breads"], name: /pain de mie/, exclude: /complet|cereale|seigle|brioch|graine|epeautre|\bson\b|nordique|multi|sarrasin|chocolat|campagne|lin\b/ },
 };
 
