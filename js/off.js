@@ -7,10 +7,10 @@ export const FIELDS = [
   "code", "product_name", "product_name_fr", "generic_name_fr", "brands", "quantity",
   "image_front_small_url", "image_front_url", "categories_tags", "categories_hierarchy",
   "nova_group", "additives_tags", "ingredients_analysis_tags", "ingredients_text",
-  "ingredients_text_fr", "ingredients_text_en", "nutriments", "nutriscore_grade", "url",
+  "ingredients_text_fr", "ingredients_text_en", "nutriments", "nutriscore_grade", "url", "allergens_tags", "labels_tags",
 ].join(",");
 
-const CACHE_KEY = "braise.offcache.v1";
+const CACHE_KEY = "braise.offcache.v2";
 const CACHE_MAX = 300;
 
 function readCache() {

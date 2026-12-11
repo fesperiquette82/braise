@@ -1,6 +1,7 @@
 import { scoreProduct, scoreBasket, gradeFor } from "./scoring.js";
 import { fetchProduct, searchCategory, mostSpecificCategory, productName, cleanBarcode, OffError, OFF_BASE } from "./off.js";
-import { basket, history, snapshot } from "./store.js";
+import { basket, history, snapshot, profileStore } from "./store.js";
+import { PROFILES, PROFILE_SOURCES, normalizeProfile, profileSummary, isGeneral } from "./profiles.js";
 import {
   SOURCES, GRADES, ADDITIVE_RULES, INGREDIENT_RULES, NUTRIENT_RULES, NOVA_RULES, BASE_SCORE,
   ADDITIVES_CAP, INGREDIENTS_PRO_CAP, INGREDIENTS_ANTI_CAP,
@@ -13,8 +14,35 @@ const fmtDelta = (d) => (d > 0 ? "+" : "−") + String(Math.abs(Math.round(d * 1
 
 const views = {
   scan: $("#view-scan"), product: $("#view-product"), basket: $("#view-basket"),
-  list: $("#view-list"), about: $("#view-about"),
+  list: $("#view-list"), about: $("#view-about"), profile: $("#view-profile"),
 };
+
+// ---------- Profil de santé ----------
+
+let profile = normalizeProfile(profileStore.get());
+
+function setProfile(p) {
+  profile = normalizeProfile(p);
+  profileStore.set(profile);
+  updateProfileChip();
+}
+
+function updateProfileChip() {
+  const chip = $("#profile-chip");
+  chip.textContent = profileSummary(profile);
+  chip.classList.toggle("flare", !!profile.flare);
+}
+
+/** Recalcule le score d'un élément mémorisé selon le profil actuel. */
+function rescore(item) {
+  if (!item.product) return item;
+  const r = scoreProduct(item.product, profile);
+  return { ...item, score: r.score, factors: r.factors };
+}
+
+function allSources(id) {
+  return SOURCES[id] || PROFILE_SOURCES[id];
+}
 
 // ---------- Petits composants ----------
 
@@ -49,7 +77,7 @@ function gauge(score, { size = 104, dark = false } = {}) {
 }
 
 function sourceLink(id) {
-  const s = SOURCES[id];
+  const s = allSources(id);
   return s ? `<a class="src" href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a>` : "";
 }
 
@@ -175,7 +203,8 @@ function loadScript(src) {
 }
 
 function renderScan() {
-  const items = history.all();
+  const items = history.all().map(rescore);
+  renderFlareCard();
   $("#history").innerHTML = items.map((i) => itemRow(i)).join("");
   $("#history-empty").hidden = items.length > 0;
   $("#btn-clear-history").hidden = items.length === 0;
@@ -209,17 +238,18 @@ async function renderProduct(code) {
   }
 
   const name = productName(product);
-  const result = scoreProduct(product);
+  const result = scoreProduct(product, profile);
   const item = snapshot(product, result, name);
   current = { product, result, item };
   history.push(item);
 
   const pro = result.factors.filter((f) => f.kind === "pro");
   const anti = result.factors.filter((f) => f.kind === "anti");
+  const infos = result.factors.filter((f) => f.kind === "info");
   const g = result.grade;
   const factorList = (list) => `<ul class="factors">${list.map((f) => `
       <li class="factor ${f.kind}">
-        <div class="factor-head"><span>${esc(f.label)}</span><span class="delta">${fmtDelta(f.delta)}</span></div>
+        <div class="factor-head"><span>${esc(f.label)}</span>${f.kind === "info" ? "" : `<span class="delta">${fmtDelta(f.delta)}</span>`}</div>
         <p>${esc(f.detail)}</p>
         <p>${esc(f.why)}</p>
         ${sourceLink(f.source)}
@@ -245,11 +275,13 @@ async function renderProduct(code) {
         <p class="muted small" style="margin:.25rem 0 0">${g ? "Score de 0 (très inflammatoire) à 100 (très faible charge)." : "Ni ingrédients ni valeurs nutritionnelles dans Open Food Facts."} ${esc(conf)}</p>
       </div>
     </div>
+    ${isGeneral(profile) ? "" : `<a class="profile-banner${profile.flare ? " flare" : ""}" href="#/profil">Score adapté à votre profil : <strong>${esc(profileSummary(profile))}</strong></a>`}
     <div class="actions">
       <button class="btn btn-primary" id="btn-add" ${result.score === null ? "disabled" : ""}>Ajouter au panier</button>
       <button class="btn" id="btn-alt">Trouver mieux</button>
     </div>
     <div id="alternatives"></div>
+    ${infos.length ? `<h2>À savoir pour votre profil (${infos.length})</h2>${factorList(infos)}` : ""}
     ${pro.length ? `<h2>Ce qui charge (${pro.length})</h2>${factorList(pro)}` : ""}
     ${anti.length ? `<h2>Ce qui protège (${anti.length})</h2>${factorList(anti)}` : ""}
     ${result.score !== null && !pro.length && !anti.length ? `<p class="muted">Aucun facteur marquant : le produit reste au score de départ.</p>` : ""}
@@ -284,7 +316,7 @@ async function renderAlternatives(product, result) {
   const base = typeof result.score === "number" ? result.score : 0;
   const better = list
     .filter((p) => p.code && p.code !== product.code)
-    .map((p) => ({ p, r: scoreProduct(p) }))
+    .map((p) => ({ p, r: scoreProduct(p, profile) }))
     .filter(({ r }) => typeof r.score === "number" && r.score >= base + 5 && r.confidence !== "low")
     .sort((a, b) => b.r.score - a.r.score)
     .slice(0, 6);
@@ -301,7 +333,7 @@ async function renderAlternatives(product, result) {
 
 function renderBasket() {
   const v = views.basket;
-  const items = basket.all();
+  const items = basket.all().map(rescore);
   if (!items.length) {
     v.innerHTML = `<h1>Mon panier</h1>
       <div class="empty"><p>Votre panier est vide.</p><p class="muted small">Scannez vos produits et ajoutez-les pour mesurer la charge inflammatoire de vos courses.</p>
@@ -323,6 +355,7 @@ function renderBasket() {
         ${gauge(b.score, { dark: true })}
         <div>
           <p class="grade-label" style="color:${b.grade.color}">${esc(b.grade.label)}</p>
+          <p class="small" style="margin:.25rem 0 0;color:#d9cfc6">Profil : ${esc(profileSummary(profile))}</p>
           <p class="small" style="margin:.25rem 0 0;color:#d9cfc6">${b.totalQty} produit${b.totalQty > 1 ? "s" : ""} notés · moyenne pondérée par la quantité</p>
         </div>
       </div>
@@ -444,6 +477,14 @@ function renderAbout() {
     <p>${ADDITIVE_RULES.length} familles d'additifs étudiées pour leurs effets sur l'intestin ou l'inflammation, de −3 à −6 points chacune, ${ADDITIVES_CAP} au maximum. Détail dans l'onglet <a href="#/liste">Liste</a>.</p>
     <h2>4. Ingrédients</h2>
     <p>La liste d'ingrédients est lue pour repérer des groupes d'aliments : charcuterie, sirops de sucre, farine raffinée… (jusqu'à ${INGREDIENTS_PRO_CAP}) et céréales complètes, légumineuses, poissons gras, épices… (jusqu'à +${INGREDIENTS_ANTI_CAP}).</p>
+    <h2>Profils de santé</h2>
+    <p>Dans <a href="#/profil">Mon profil</a>, vous pouvez cocher une ou plusieurs situations. Le score s'adapte et chaque ajustement est signalé sur la fiche produit :</p>
+    <ul>
+      <li><strong>MICI</strong> : additifs déconseillés par l'IOIBD (carraghénanes, E466, polysorbate 80, E171), maltodextrine, sulfites, viande rouge et transformée pénalisés en plus.</li>
+      <li><strong>MICI en poussée</strong> : logique pauvre en fibres. Fibres, céréales complètes, légumineuses, fruits à coque et graines deviennent négatifs ; polyols, épices fortes, alcool, café, produits gras ou frits pénalisés.</li>
+      <li><strong>Polyarthrite rhumatoïde</strong> : bonus poissons gras, oméga-3 et huile d'olive (modèle méditerranéen), pénalité renforcée pour les sodas sucrés et le sel.</li>
+      <li><strong>Ablation de la thyroïde</strong> : alertes sur la prise du Levothyrox (soja, café, calcium, fer, fibres), sans effet sur le score. En option, régime pauvre en iode : laitages, œufs, produits de la mer, algues et sel iodé fortement pénalisés.</li>
+    </ul>
     <h2>Le panier</h2>
     <p>Le score du panier est la moyenne des scores de ses produits, pondérée par leur quantité. Braise indique aussi les facteurs qui reviennent le plus et les produits à remplacer en priorité.</p>
     <h2>Niveaux</h2>
@@ -453,11 +494,61 @@ function renderAbout() {
       <p>Ce n'est pas un dispositif médical et ne remplace pas l'avis d'un professionnel de santé.</p>
     </div>
     <h2>Sources</h2>
-    <ul class="small">${Object.values(SOURCES).map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join("")}</ul>
+    <ul class="small">${[...Object.values(SOURCES), ...Object.values(PROFILE_SOURCES)].map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join("")}</ul>
     <h2>Crédits</h2>
     <p class="small muted">Données produits : <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, base collaborative sous licence ODbL.
       Lecture des codes-barres : ZXing (licence Apache 2.0) quand le navigateur n'a pas de lecteur intégré.
       Vos données (panier, historique) restent sur cet appareil.</p>`;
+}
+
+// ---------- Mon profil ----------
+
+function renderProfile() {
+  const v = views.profile;
+  v.innerHTML = `
+    <a href="#/scan" class="back">← Retour</a>
+    <h1>Mon profil</h1>
+    <p class="muted small">Cochez ce qui vous concerne : le score de chaque produit et du panier s'adapte. Ces réglages restent sur votre téléphone.</p>
+    <div class="profiles">
+      ${PROFILES.map((pr) => `
+        <div class="profile-card">
+          <label class="switch-row">
+            <span><strong>${esc(pr.label)}</strong><span class="muted small">${esc(pr.help)}</span></span>
+            <input type="checkbox" data-key="${pr.id}" ${profile[pr.id] ? "checked" : ""}>
+          </label>
+          ${(pr.options || []).map((o) => `
+            <label class="switch-row sub" ${profile[pr.id] ? "" : "hidden"}>
+              <span><strong>${esc(o.label)}</strong><span class="muted small">${esc(o.help)}</span></span>
+              <input type="checkbox" data-key="${o.id}" ${profile[o.id] ? "checked" : ""}>
+            </label>`).join("")}
+        </div>`).join("")}
+    </div>
+    <div class="note">
+      <p>Ces profils s'appuient sur des recommandations publiées (sources dans <a href="#/methode">Méthode</a>), mais ne remplacent pas l'avis de votre médecin ou d'un diététicien. Un régime pauvre en fibres ou pauvre en iode est temporaire et se décide avec l'équipe soignante.</p>
+    </div>`;
+  v.querySelectorAll("input[data-key]").forEach((inp) => {
+    inp.onchange = () => {
+      setProfile({ ...profile, [inp.dataset.key]: inp.checked });
+      renderProfile();
+    };
+  });
+}
+
+function renderFlareCard() {
+  const box = $("#flare-card");
+  if (!profile.mici) { box.hidden = true; return; }
+  box.hidden = false;
+  box.classList.toggle("on", profile.flare);
+  box.innerHTML = `<label class="switch-row">
+      <span><strong>${profile.flare ? "Mode poussée activé" : "Je suis en poussée"}</strong>
+        <span class="small">${profile.flare ? "Les fibres et aliments à résidus sont pénalisés." : "Passe le score en logique pauvre en fibres."}</span></span>
+      <input type="checkbox" ${profile.flare ? "checked" : ""} aria-label="Mode poussée MICI">
+    </label>`;
+  $("input", box).onchange = (e) => {
+    setProfile({ ...profile, flare: e.target.checked });
+    toast(e.target.checked ? "Mode poussée activé" : "Mode poussée désactivé");
+    renderScan();
+  };
 }
 
 // ---------- Navigation ----------
@@ -470,10 +561,11 @@ function route() {
   else if (h === "#/panier") name = "basket";
   else if (h === "#/liste") name = "list";
   else if (h === "#/methode") name = "about";
+  else if (h === "#/profil") name = "profile";
 
   if (name !== "scan" && scanner.running) scanner.stop();
   for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
-  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about" }[name];
+  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about", profile: null }[name];
   document.querySelectorAll(".tabbar a").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -484,6 +576,7 @@ function route() {
   if (name === "basket") renderBasket();
   if (name === "list") renderList();
   if (name === "about") renderAbout();
+  if (name === "profile") renderProfile();
   window.scrollTo(0, 0);
 }
 
@@ -507,6 +600,7 @@ $("#btn-clear-history").onclick = () => { history.clear(); renderScan(); };
 
 window.addEventListener("hashchange", route);
 updateBadge();
+updateProfileChip();
 route();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {

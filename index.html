@@ -17,13 +17,14 @@
       <img src="icons/icon.svg" alt="" width="28" height="28">
       <span>Braise</span>
     </a>
-    <span class="tagline">la charge inflammatoire de vos courses</span>
+    <a href="#/profil" id="profile-chip" class="profile-chip" aria-label="Mon profil de santé">Général</a>
   </header>
 
   <main id="app" tabindex="-1">
     <!-- Scanner -->
     <section id="view-scan" class="view" hidden>
       <h1>Scanner un produit</h1>
+      <div id="flare-card" class="flare-card" hidden></div>
       <div class="scanner">
         <video id="video" playsinline muted></video>
         <div class="scanner-frame" aria-hidden="true"></div>
@@ -58,6 +59,9 @@
 
     <!-- Liste de référence -->
     <section id="view-list" class="view" hidden></section>
+
+    <!-- Profil -->
+    <section id="view-profile" class="view" hidden></section>
 
     <!-- Méthode -->
     <section id="view-about" class="view" hidden></section>

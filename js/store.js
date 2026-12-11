@@ -8,8 +8,25 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 // Un élément garde un instantané du produit pour fonctionner hors ligne.
+const KEEP = ["code", "categories_tags", "categories_hierarchy", "nova_group", "additives_tags",
+  "ingredients_analysis_tags", "ingredients_text", "ingredients_text_fr", "ingredients_text_en",
+  "nutriments", "allergens_tags", "labels_tags"];
+const NUTRI_KEYS = /_100g$/;
+
+/** Version allégée du produit, suffisante pour recalculer le score. */
+export function slimProduct(p) {
+  const out = {};
+  for (const k of KEEP) if (p[k] !== undefined) out[k] = p[k];
+  if (p.nutriments) {
+    out.nutriments = {};
+    for (const [k, v] of Object.entries(p.nutriments)) if (NUTRI_KEYS.test(k)) out.nutriments[k] = v;
+  }
+  return out;
+}
+
 export function snapshot(product, result, name) {
   return {
+    product: slimProduct(product),
     code: product.code,
     name,
     brand: (product.brands || "").split(",")[0].trim(),
@@ -48,4 +65,10 @@ export const history = {
     write(HISTORY_KEY, items.slice(0, HISTORY_MAX));
   },
   clear: () => write(HISTORY_KEY, []),
+};
+
+const PROFILE_KEY = "braise.profile.v1";
+export const profileStore = {
+  get: () => read(PROFILE_KEY, {}),
+  set: (p) => write(PROFILE_KEY, p),
 };

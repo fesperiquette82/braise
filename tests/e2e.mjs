@@ -112,6 +112,26 @@ await page.fill("#list-q", "");
 await page.goto(base + "#/methode");
 await page.waitForSelector("text=Comment le score est calculé");
 
+// Profil : MICI en poussée
+await page.goto(base + "#/profil");
+await page.check('input[data-key="mici"]');
+await page.check('input[data-key="flare"]');
+await page.check('input[data-key="thyroid"]');
+assert.match(await page.textContent("#profile-chip"), /MICI en poussée/);
+await shot("5-profil");
+await page.goto(base + "#/p/" + PRODUCTS.oats.code);
+await page.waitForSelector("#view-product .profile-banner");
+assert.match(await page.textContent("#view-product"), /Fibres \(poussée\)/);
+await shot("6-produit-poussee");
+await page.goto(base + "#/panier");
+await page.waitForSelector(".basket-summary");
+assert.match(await page.textContent(".basket-summary"), /MICI en poussée/);
+await page.goto(base + "#/scan");
+await page.waitForSelector("#flare-card:not([hidden])");
+await shot("7-scanner-poussee");
+await page.uncheck("#flare-card input");
+assert.doesNotMatch(await page.textContent("#profile-chip"), /poussée/);
+
 // Historique
 await page.goto(base + "#/scan");
 assert.ok((await page.$$("#history .item")).length >= 4);

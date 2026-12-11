@@ -6,6 +6,7 @@ import {
   ADDITIVES_CAP, INGREDIENT_RULES, INGREDIENTS_PRO_CAP, INGREDIENTS_ANTI_CAP,
   SUGARY_DRINK, GRADES,
 } from "./rules.js";
+import { applyProfiles } from "./profiles.js";
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const round1 = (x) => Math.round(x * 10) / 10;
@@ -55,7 +56,7 @@ export function gradeFor(score) {
  * Retourne { score, grade, factors[], confidence, missing[] }.
  * Chaque facteur : { kind: "pro"|"anti", label, delta, detail, why, source }.
  */
-export function scoreProduct(product) {
+export function scoreProduct(product, profile) {
   const n = product.nutriments || {};
   const factors = [];
   const missing = [];
@@ -212,6 +213,12 @@ export function scoreProduct(product) {
   // Données insuffisantes
   if (nutrientsKnown === 0 && !hasIngredients) {
     return { score: null, grade: null, factors: [], confidence: "none", missing };
+  }
+
+  // 5. Profils de santé (MICI, polyarthrite, thyroïde)
+  if (profile) {
+    const adjusted = applyProfiles(factors, { product, n, text, additives, drink, num }, profile).factors;
+    factors.splice(0, factors.length, ...adjusted);
   }
 
   const total = factors.reduce((s, f) => s + f.delta, 0);

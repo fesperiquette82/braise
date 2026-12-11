@@ -2,6 +2,8 @@
 // Toutes les règles sont des heuristiques transparentes, inspirées de la littérature
 // citée ; elles ne constituent pas un indice validé cliniquement.
 
+const pubmed = (q) => "https://pubmed.ncbi.nlm.nih.gov/?term=" + encodeURIComponent(q);
+
 export const SOURCES = {
   dii: {
     label: "Shivappa et al., Public Health Nutrition, 2014 — Dietary Inflammatory Index",
@@ -9,7 +11,7 @@ export const SOURCES = {
   },
   edip: {
     label: "Tabung et al., Journal of Nutrition, 2016 — Empirical Dietary Inflammatory Pattern",
-    url: "https://pubmed.ncbi.nlm.nih.gov/27358416/",
+    url: pubmed("Tabung Empirical Dietary Inflammatory Pattern 2016"),
   },
   nova: {
     label: "Monteiro et al. — classification NOVA (degré de transformation)",
@@ -17,19 +19,19 @@ export const SOURCES = {
   },
   chassaing2015: {
     label: "Chassaing et al., Nature, 2015 — émulsifiants et inflammation intestinale (souris)",
-    url: "https://pubmed.ncbi.nlm.nih.gov/25731162/",
+    url: pubmed("Chassaing dietary emulsifiers impact the mouse gut microbiota promoting colitis and metabolic syndrome"),
   },
   chassaing2022: {
     label: "Chassaing et al., Gastroenterology, 2022 — carboxyméthylcellulose chez l'humain",
-    url: "https://pubmed.ncbi.nlm.nih.gov/34774538/",
+    url: pubmed("Chassaing randomized controlled-feeding study of dietary emulsifier carboxymethylcellulose"),
   },
   sellem2023: {
     label: "Sellem et al., BMJ, 2023 — émulsifiants et risque cardiovasculaire (NutriNet-Santé)",
-    url: "https://pubmed.ncbi.nlm.nih.gov/37673430/",
+    url: pubmed("Sellem food additive emulsifiers and risk of cardiovascular disease NutriNet-Sante"),
   },
   carrageenan: {
     label: "Revue : carraghénanes et inflammation intestinale (études cellulaires et animales)",
-    url: "https://pubmed.ncbi.nlm.nih.gov/11675262/",
+    url: pubmed("carrageenan intestinal inflammation review"),
   },
   iarc: {
     label: "CIRC/IARC 2015 — viande transformée ; ANSES 2022 — nitrites",
@@ -41,11 +43,11 @@ export const SOURCES = {
   },
   suez: {
     label: "Suez et al., Nature 2014 et Cell 2022 — édulcorants et microbiote",
-    url: "https://pubmed.ncbi.nlm.nih.gov/35987213/",
+    url: pubmed("Suez personalized microbiome-driven effects of non-nutritive sweeteners on human glucose tolerance"),
   },
   wastyk: {
     label: "Wastyk et al., Cell, 2021 — aliments fermentés et marqueurs inflammatoires",
-    url: "https://pubmed.ncbi.nlm.nih.gov/34256014/",
+    url: pubmed("Wastyk gut-microbiota-targeted diets modulate human immune status"),
   },
   trans: {
     label: "OMS — acides gras trans et inflammation / risque cardiovasculaire",
