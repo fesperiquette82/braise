@@ -8,6 +8,7 @@ Tout contenu santé ou nutrition nouveau ou modifié doit être relu par l'agent
 - règles de score (`js/rules.js`, `js/scoring.js`), profils (`js/profiles.js`) ;
 - valeurs DII, listes d'aliments, EDIP (`js/reference.js`) ;
 - associations d'aliments (`js/synergies.js`) ;
+- consignes envoyées à Claude, règles par profil et contrôles des recettes générées (`js/chef.js`) ;
 - recettes, drapeaux « compatible poussée » et « pauvre en iode », textes d'introduction (`js/recipes.js`) ;
 - tout texte affiché qui affirme un effet sur la santé.
 

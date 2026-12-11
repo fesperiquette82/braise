@@ -10,6 +10,9 @@ import { DII, EDIP } from "./reference.js";
 import { RECIPES, INGREDIENTS, MEALS } from "./recipes.js";
 import { usableProducts, pickProducts } from "./pick.js";
 import { SYNERGIES, CONFLICTS, SYNERGY_SOURCES, EVIDENCE_LABELS, analyzeSynergies } from "./synergies.js";
+import { pantry, PANTRY_SUGGESTIONS, parsePantryMarkdown, pantryToMarkdown } from "./pantry.js";
+import { matchRecipes, pairingsFor, checkRecipeText, systemPrompt, compatIssues } from "./chef.js";
+import { claudeKey, askClaude, describeError } from "./claude.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -18,7 +21,7 @@ const fmtDelta = (d) => (d > 0 ? "+" : "−") + String(Math.abs(Math.round(d * 1
 const views = {
   scan: $("#view-scan"), product: $("#view-product"), basket: $("#view-basket"),
   list: $("#view-list"), about: $("#view-about"), profile: $("#view-profile"),
-  recipes: $("#view-recipes"), recipe: $("#view-recipe"),
+  recipes: $("#view-recipes"), recipe: $("#view-recipe"), cook: $("#view-cook"),
 };
 
 // ---------- Profil de santé ----------
@@ -653,12 +656,7 @@ function rerenderRecipeViews() {
   else if (h.startsWith("#/r/")) renderRecipe(decodeURIComponent(h.slice(4)));
 }
 
-function recipeCompat(r) {
-  const issues = [];
-  if (profile.flare && !r.flare) issues.push("Riche en fibres ou en crudités : à éviter en poussée.");
-  if (profile.lowIodine && !r.lowIodine) issues.push("Contient des sources d'iode (laitage, œuf ou produit de la mer).");
-  return issues;
-}
+const recipeCompat = (r) => compatIssues(r, profile);
 
 function recipeScore(r) {
   const scores = r.items.filter((i) => i.key).map((i) => selectedFor(i.key)?.score).filter((x) => typeof x === "number");
@@ -691,6 +689,20 @@ function synergyCard(s, kind) {
     <p class="muted small">${esc(s.tip)}</p>
     ${(s.cautions || []).map((c) => `<p class="small syn-caution">${esc(c)}</p>`).join("")}
     ${sourceLink(s.source)}
+  </li>`;
+}
+
+/** Version courte d'une association, pour la conversation : l'explication se déplie. */
+function synergyMini(s, kind) {
+  const head = kind === "suggest" ? "💡 À ajouter" : kind === "conflict" ? "⚠ À espacer"
+    : s.partners?.length === 0 ? "👩‍🍳 Astuce" : kind === "have" ? "✓ Vous avez tout" : "✓ Dans la recette";
+  return `<li class="syn syn-${kind === "have" ? "present" : kind} syn-mini">
+    <div class="syn-head"><span class="syn-kind">${head}</span>${evidenceTag(s.evidence)}</div>
+    <strong>${esc(s.title)}</strong>
+    ${kind === "suggest" ? `<p class="syn-add">Ajoutez ${s.missing.map((m) => esc(m.label)).join(" et ")}.</p>` : ""}
+    <p class="small">${esc(s.tip)}</p>
+    ${(s.cautions || []).map((c) => `<p class="small syn-caution">${esc(c)}</p>`).join("")}
+    <details><summary class="small">Pourquoi ?</summary><p class="small">${esc(s.why)}</p>${sourceLink(s.source)}</details>
   </li>`;
 }
 
@@ -735,6 +747,8 @@ async function renderRecipes() {
 
   v.innerHTML = `
     <h1>Recettes</h1>
+    <a href="#/cuisiner" class="cook-cta"><span class="cook-cta-icon" aria-hidden="true">🎙</span>
+      <span><strong>Cuisiner avec ce que j'ai</strong><span class="muted small">Dites vos ingrédients : une recette anti-inflammatoire sur mesure.</span></span></a>
     <p class="muted small">Chaque ingrédient emballé est un vrai produit, avec son code-barres, choisi parmi les mieux notés pour votre profil (<a href="#/profil">${esc(profileSummary(profile))}</a>).</p>
     <div class="chips" role="group" aria-label="Type de repas">
       ${[...MEALS, ["all", "Tous"]].map(([id, l]) => `<button class="chip" data-meal="${id}" aria-pressed="${recipeMeal === id}">${l}</button>`).join("")}
@@ -842,6 +856,276 @@ async function renderRecipe(id) {
   };
 }
 
+// ---------- Cuisiner avec ce que j'ai ----------
+
+const cook = { chat: [], api: [], meal: null, busy: false, abort: null, importPreview: null };
+let recognition = null;
+
+/** Markdown minimal et sûr (titres, listes, gras, italique) pour les réponses de Claude. */
+function md(text) {
+  const inline = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+  let html = "";
+  let list = null;
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of String(text).split("\n")) {
+    const line = raw.trimEnd();
+    let m;
+    if ((m = line.match(/^#{1,2}\s+(.*)/))) { close(); html += `<h3>${inline(m[1])}</h3>`; }
+    else if ((m = line.match(/^#{3,6}\s+(.*)/))) { close(); html += `<h4>${inline(m[1])}</h4>`; }
+    else if ((m = line.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { close(); html += "<ul>"; list = "ul"; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { close(); html += "<ol>"; list = "ol"; } html += `<li>${inline(m[1])}</li>`; }
+    else if (!line.trim()) close();
+    else { close(); html += `<p>${inline(line)}</p>`; }
+  }
+  close();
+  return html;
+}
+
+function checksHtml(text) {
+  const c = checkRecipeText(text, profile);
+  if (!c.alerts.length && !c.conflicts.length && !c.present.length && !c.suggest.length) return "";
+  return `<div class="checks">
+    <p class="checks-title">Vérification automatique pour votre profil</p>
+    ${c.alerts.length ? `<ul class="alerts">${c.alerts.map((a) => `<li><strong>⚠ ${esc(a.label)}</strong> : ${esc(a.detail)}</li>`).join("")}</ul>`
+      : `<p class="small ok-line">✓ Aucun ingrédient à éviter repéré pour votre profil (contrôle par mots-clés, incomplet).</p>`}
+    ${c.conflicts.length || c.present.length || c.suggest.length ? `<ul class="syns">${c.present.map((s) => synergyMini(s, "present")).join("")}${c.suggest.map((s) => synergyMini(s, "suggest")).join("")}${c.conflicts.map((x) => synergyMini(x, "conflict")).join("")}</ul>` : ""}
+    <p class="muted small">Recette écrite par une IA : relisez-la. Ce contrôle repère des mots : il peut en manquer ou se tromper.</p>
+  </div>`;
+}
+
+function localAnswer(text) {
+  const items = pantry.all();
+  const found = matchRecipes(text, items, { profile, meal: cook.meal });
+  const pairs = pairingsFor(text, items, profile);
+  const missingLabel = (i) => (i.key ? INGREDIENTS[i.key]?.label || i.key : i.fresh);
+  const recipesHtml = found.length ? `<p>Les recettes de l'application les plus proches de ce que vous avez :</p>
+    <ul class="items">${found.map(({ r, missing, issues }) => `
+      <li class="item"><a href="#/r/${r.id}" class="item-link"><span class="item-main">
+        <span class="item-name">${esc(r.title)}</span>
+        <span class="item-sub wrap">${missing.length ? "Il manque : " + missing.map((i) => esc(missingLabel(i))).join(", ") : "Vous avez tout ✓"}${issues.length ? " · ⚠ " + esc(issues.join(" ")) : ""}</span>
+      </span></a></li>`).join("")}</ul>`
+    : `<p>Aucune recette de l'application ne correspond à ces ingrédients${cook.meal ? " pour ce repas" : ""}. Essayez des mots simples, par exemple « carottes, riz, poulet ».</p>`;
+  const cards = [...pairs.present.map((s) => synergyMini(s, "have")), ...pairs.suggest.map((s) => synergyMini(s, "suggest")), ...pairs.conflicts.map((c) => synergyMini(c, "conflict"))];
+  return recipesHtml
+    + (cards.length ? `<p>Associations à exploiter avec vos ingrédients${items.length ? " et votre placard" : ""} :</p><ul class="syns">${cards.join("")}</ul>` : "")
+    + (claudeKey.get() ? "" : `<p class="muted small">Moteur local, sans IA. Pour une recette inventée sur mesure, ajoutez une clé Claude dans « Réglages de l'IA ».</p>`);
+}
+
+const bubble = (m) => `<div class="bubble ${m.role}${m.local ? " local" : ""}">${m.role === "user" ? `<p>${esc(m.text)}</p>` : m.html}</div>`;
+
+function renderChat() {
+  const box = $("#chat", views.cook);
+  if (!box) return;
+  box.innerHTML = cook.chat.length ? cook.chat.map(bubble).join("")
+    : `<div class="bubble assistant hello"><p>Bonjour ! Dites-moi ce que vous avez dans le frigo ou le placard, par exemple : « J'ai des lentilles corail, des carottes et un oignon ». Je vous propose une recette orientée anti-inflammatoire, adaptée à votre profil.</p></div>`;
+}
+
+async function sendCook(text) {
+  if (cook.busy) return;
+  cook.chat.push({ role: "user", text });
+  const key = claudeKey.get();
+  if (!key) {
+    cook.chat.push({ role: "assistant", local: true, html: localAnswer(text) });
+    renderCook();
+    return;
+  }
+  const msg = { role: "assistant", html: `<p><span class="small-spinner"></span> Claude réfléchit…</p>` };
+  cook.chat.push(msg);
+  cook.api.push({ role: "user", content: text });
+  cook.busy = true;
+  cook.abort = new AbortController();
+  renderCook();
+  const el = () => views.cook.querySelector(".bubble.assistant:last-child");
+  let acc = "";
+  try {
+    const final = await askClaude({
+      apiKey: key, system: systemPrompt(profile, pantry.all(), cook.meal), messages: cook.api, signal: cook.abort.signal,
+      onText: (d) => { acc += d; msg.html = md(acc); const b = el(); if (b) b.innerHTML = msg.html; },
+    });
+    if (final.stop_reason === "refusal") {
+      cook.api.pop();
+      msg.html = `<p>Claude n'a pas pu répondre à cette demande. Reformulez-la en parlant de vos ingrédients.</p>`;
+    } else {
+      cook.api.push({ role: "assistant", content: final.content });
+      msg.html = md(acc) + (final.stop_reason === "max_tokens" ? `<p class="muted small">Réponse coupée car trop longue.</p>` : "") + checksHtml(acc);
+    }
+  } catch (e) {
+    cook.api.pop();
+    msg.local = true;
+    msg.html = `<p class="status error">${esc(await describeError(e))}</p>${localAnswer(text)}`;
+  } finally {
+    cook.busy = false;
+    cook.abort = null;
+    renderCook();
+  }
+}
+
+function stopDictation() { if (recognition) { recognition.abort(); recognition = null; } }
+
+function startDictation(input, btn, status) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (recognition) { recognition.stop(); return; }
+  recognition = new SR();
+  recognition.lang = "fr-FR";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  const base = input.value.trim() ? input.value.trimEnd() + " " : "";
+  recognition.onresult = (e) => { input.value = base + [...e.results].map((r) => r[0].transcript).join(""); };
+  recognition.onerror = (e) => {
+    status.textContent = e.error === "not-allowed" || e.error === "service-not-allowed"
+      ? "Micro refusé : autorisez-le dans les réglages du navigateur." : e.error === "no-speech" ? "Je n'ai rien entendu. Réessayez." : `Dictée indisponible (${e.error}).`;
+  };
+  recognition.onend = () => { recognition = null; btn.classList.remove("listening"); btn.textContent = "🎙 Dicter"; if (status.textContent === "J'écoute…") status.textContent = ""; };
+  recognition.start();
+  btn.classList.add("listening");
+  btn.textContent = "■ Arrêter";
+  status.textContent = "J'écoute…";
+}
+
+function pantryPanel() {
+  const items = pantry.all();
+  const lower = new Set(items.map((n) => normalizeText(n)));
+  const sugg = PANTRY_SUGGESTIONS.map((n) => (profile.lowIodine && n === "Sel iodé" ? "Sel non iodé" : n)).filter((n) => !lower.has(normalizeText(n)));
+  const prev = cook.importPreview;
+  return `
+    <p class="muted small">Épices, huiles, condiments… ce que vous avez en général. Ils servent à chaque proposition.</p>
+    ${items.length ? `<div class="chips pantry-items">${items.map((n) => `<span class="chip pantry-item">${esc(n)}<button type="button" data-rm="${esc(n)}" aria-label="Retirer ${esc(n)}">×</button></span>`).join("")}</div>`
+      : `<p class="small">Votre placard est vide.</p>`}
+    <form id="pantry-form" class="row" autocomplete="off">
+      <input id="pantry-input" placeholder="ex. curcuma, huile d'olive" aria-label="Ajouter au placard">
+      <button class="btn" type="submit">Ajouter</button>
+    </form>
+    ${sugg.length ? `<p class="small muted">Suggestions :</p><div class="chips">${sugg.map((n) => `<button type="button" class="chip" data-add="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>` : ""}
+    <h3>Obsidian</h3>
+    <p class="muted small">Gardez une note « Placard » dans votre coffre Obsidian : une liste où <code>- [x]</code> veut dire « j'en ai » et <code>- [ ]</code> « à racheter ». Les listes simples (<code>- curcuma</code>) comptent aussi.</p>
+    <div class="row wrap-row">
+      <label class="btn" for="pantry-file">Importer la note (.md)</label>
+      <input id="pantry-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+      <button type="button" class="btn" id="btn-pantry-export" ${items.length ? "" : "disabled"}>Exporter vers Obsidian</button>
+    </div>
+    <details class="sub"><summary class="small">Ou coller le texte de la note</summary>
+      <textarea id="pantry-paste" rows="5" placeholder="- [x] Curcuma&#10;- [x] Huile d'olive&#10;- [ ] Poivre noir"></textarea>
+      <button type="button" class="btn btn-small" id="btn-pantry-paste">Lire la note</button>
+    </details>
+    ${prev ? `<div class="import-preview">
+      <p class="small"><strong>${prev.items.length} article${prev.items.length > 1 ? "s" : ""} trouvé${prev.items.length > 1 ? "s" : ""}</strong>${prev.missing.length ? ` · ${prev.missing.length} à racheter, ignoré${prev.missing.length > 1 ? "s" : ""}` : ""}</p>
+      <div class="chips">${prev.items.map((n, k) => `<label class="chip"><input type="checkbox" data-imp="${k}" checked> ${esc(n)}</label>`).join("")}</div>
+      <div class="row"><button type="button" class="btn btn-primary btn-small" id="btn-imp-add">Ajouter</button>
+        <button type="button" class="btn btn-small" id="btn-imp-replace">Remplacer mon placard</button>
+        <button type="button" class="link small" id="btn-imp-cancel">Annuler</button></div>
+    </div>` : ""}`;
+}
+
+function settingsPanel() {
+  const key = claudeKey.get();
+  return `
+    ${key ? `<p class="small">Clé enregistrée : <code>${esc(key.slice(0, 10))}…${esc(key.slice(-4))}</code></p>
+      <button type="button" class="btn btn-small" id="btn-key-forget">Oublier la clé</button>`
+    : `<form id="key-form" class="row" autocomplete="off">
+        <input id="key-input" type="password" placeholder="sk-ant-…" aria-label="Clé API Claude">
+        <button class="btn" type="submit">Enregistrer</button>
+      </form>`}
+    <ul class="small muted plain">
+      <li>Sans clé, l'application utilise son moteur local : elle cherche parmi ses recettes et ses associations vérifiées.</li>
+      <li>Avec une clé, Claude invente une recette sur mesure. Créez la clé sur la console Claude (platform.claude.com, rubrique « API keys ») et fixez-y une limite de dépenses. Comptez quelques centimes par recette.</li>
+      <li>La clé reste sur ce téléphone et n'est envoyée qu'à Anthropic.</li>
+      <li>Vos ingrédients, votre placard et votre profil de santé (maladies et situations cochées) sont envoyés à Anthropic, la société américaine qui fait fonctionner Claude, et conservés un temps limité selon sa politique. Ne cochez que ce que vous acceptez de partager.</li>
+    </ul>`;
+}
+
+function renderCook() {
+  const v = views.cook;
+  const key = claudeKey.get();
+  const draft = $("#cook-input", v)?.value || "";
+  const openPanels = [...v.querySelectorAll("details.panel[open]")].map((d) => d.id);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  v.innerHTML = `
+    <a href="#/recettes" class="back">← Recettes</a>
+    <h1>Cuisiner avec ce que j'ai</h1>
+    <p class="muted small">Profil : <a href="#/profil">${esc(profileSummary(profile))}</a> · <span class="mode ${key ? "mode-ai" : ""}">${key ? "✨ Claude" : "Moteur local, sans IA"}</span></p>
+    <div id="chat" class="chat" aria-live="polite"></div>
+    <form id="cook-form" class="composer" autocomplete="off">
+      <div class="chips" role="group" aria-label="Pour quel repas">
+        ${[[null, "Peu importe"], ...MEALS].map(([id, l]) => `<button type="button" class="chip" data-cmeal="${id ?? ""}" aria-pressed="${cook.meal === id}">${l}</button>`).join("")}
+      </div>
+      <textarea id="cook-input" rows="3" placeholder="ex. J'ai des lentilles corail, des carottes et un oignon…" aria-label="Vos ingrédients ou votre question"></textarea>
+      <div class="row">
+        ${SR ? `<button type="button" class="btn mic" id="btn-mic">🎙 Dicter</button>` : ""}
+        ${cook.busy ? `<button type="button" class="btn" id="btn-cook-stop">Arrêter</button>` : `<button class="btn btn-primary" type="submit">Proposer une recette</button>`}
+      </div>
+      <p id="mic-status" class="muted small" role="status">${SR ? "" : "Pour dicter, utilisez le micro de votre clavier."}</p>
+    </form>
+    ${cook.chat.length && !cook.busy ? `<button type="button" class="link small" id="btn-new-chat">↺ Nouvelle conversation</button>` : ""}
+    <details class="panel" id="panel-pantry"><summary>Mon placard (${pantry.all().length})</summary>${pantryPanel()}</details>
+    <details class="panel" id="panel-ai"><summary>Réglages de l'IA</summary>${settingsPanel()}</details>
+    <p class="muted small">Propositions indicatives, pas un avis médical. En cas de doute, demandez à votre médecin ou à votre diététicien.</p>`;
+  for (const id of openPanels) { const d = $("#" + id, v); if (d) d.open = true; }
+  if (cook.importPreview) $("#panel-pantry", v).open = true;
+  renderChat();
+  const input = $("#cook-input", v);
+  input.value = draft;
+
+  v.querySelectorAll("[data-cmeal]").forEach((c) => { c.onclick = () => { cook.meal = c.dataset.cmeal || null; renderCook(); }; });
+  $("#cook-form", v).onsubmit = (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    stopDictation();
+    input.value = "";
+    sendCook(text);
+  };
+  input.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#cook-form", v).requestSubmit(); };
+  const mic = $("#btn-mic", v);
+  if (mic) mic.onclick = () => startDictation(input, mic, $("#mic-status", v));
+  const stop = $("#btn-cook-stop", v);
+  if (stop) stop.onclick = () => cook.abort?.abort();
+  const fresh = $("#btn-new-chat", v);
+  if (fresh) fresh.onclick = () => { cook.chat = []; cook.api = []; renderCook(); };
+
+  v.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => { pantry.remove(b.dataset.rm); renderCook(); }; });
+  v.querySelectorAll("[data-add]").forEach((b) => { b.onclick = () => { pantry.add(b.dataset.add); renderCook(); }; });
+  $("#pantry-form", v).onsubmit = (e) => {
+    e.preventDefault();
+    const val = $("#pantry-input", v).value;
+    if (val.trim()) { pantry.add(val.split(/[,;\n]/)); renderCook(); $("#pantry-input", views.cook).focus(); }
+  };
+  const preview = (md) => {
+    const r = parsePantryMarkdown(md);
+    if (!r.items.length) { toast("Aucune liste trouvée dans cette note"); return; }
+    cook.importPreview = r;
+    renderCook();
+  };
+  $("#pantry-file", v).onchange = async (e) => { const f = e.target.files[0]; if (f) preview(await f.text()); };
+  $("#btn-pantry-paste", v).onclick = () => preview($("#pantry-paste", v).value);
+  $("#btn-pantry-export", v).onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([pantryToMarkdown(pantry.all())], { type: "text/markdown" }));
+    a.download = "Placard.md";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const chosen = () => [...v.querySelectorAll("[data-imp]")].filter((c) => c.checked).map((c) => cook.importPreview.items[+c.dataset.imp]);
+  const impAdd = $("#btn-imp-add", v);
+  if (impAdd) {
+    impAdd.onclick = () => { const n = chosen(); pantry.add(n); cook.importPreview = null; toast(`${n.length} article${n.length > 1 ? "s" : ""} ajouté${n.length > 1 ? "s" : ""} au placard`); renderCook(); };
+    $("#btn-imp-replace", v).onclick = () => { const n = chosen(); pantry.clear(); pantry.add(n); cook.importPreview = null; toast("Placard remplacé"); renderCook(); };
+    $("#btn-imp-cancel", v).onclick = () => { cook.importPreview = null; renderCook(); };
+  }
+  const keyForm = $("#key-form", v);
+  if (keyForm) keyForm.onsubmit = (e) => {
+    e.preventDefault();
+    const k = $("#key-input", v).value.trim();
+    if (!/^sk-ant-/.test(k)) { toast("Une clé Claude commence par « sk-ant- »"); return; }
+    claudeKey.set(k);
+    toast("Clé enregistrée sur ce téléphone");
+    renderCook();
+  };
+  const forget = $("#btn-key-forget", v);
+  if (forget) forget.onclick = () => { claudeKey.clear(); cook.api = []; toast("Clé supprimée"); renderCook(); };
+  const last = v.querySelector(".bubble:last-child");
+  if (cook.chat.length && last) last.scrollIntoView({ block: "nearest" });
+}
+
 // ---------- Mon profil ----------
 
 function renderProfile() {
@@ -905,10 +1189,12 @@ function route() {
   else if (h === "#/profil") name = "profile";
   else if (h === "#/recettes") name = "recipes";
   else if (h.startsWith("#/r/")) name = "recipe";
+  else if (h === "#/cuisiner") name = "cook";
 
   if (name !== "scan" && scanner.running) scanner.stop();
+  if (name !== "cook") stopDictation();
   for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
-  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about", profile: null, recipes: "recipes", recipe: "recipes" }[name];
+  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about", profile: null, recipes: "recipes", recipe: "recipes", cook: "recipes" }[name];
   document.querySelectorAll(".tabbar a").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -922,6 +1208,7 @@ function route() {
   if (name === "profile") renderProfile();
   if (name === "recipes") renderRecipes();
   if (name === "recipe") renderRecipe(h.slice(4));
+  if (name === "cook") renderCook();
   window.scrollTo(0, 0);
 }
 

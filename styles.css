@@ -262,3 +262,41 @@ input[type="search"], #manual-code {
 .ev-mid { background: #fff1d6; color: #8a5a00; }
 .ev-low { background: #eee8e2; color: #6b5f55; }
 .tag.syn-tag { background: #fff1d6; color: #8a5a00; }
+
+/* Cuisiner avec ce que j'ai */
+.cook-cta { display: flex; gap: .75rem; align-items: center; background: var(--ember-2); border: 1px solid #ffd8bf; border-radius: var(--radius);
+  padding: .8rem 1rem; text-decoration: none; color: var(--ink); margin: .25rem 0 .75rem; }
+.cook-cta > span:last-child { display: flex; flex-direction: column; gap: .1rem; }
+.cook-cta-icon { font-size: 1.6rem; }
+.mode { font-weight: 600; }
+.mode-ai { color: var(--ember); }
+.chat { display: flex; flex-direction: column; gap: .6rem; margin: .75rem 0; }
+.bubble { border-radius: 16px; padding: .7rem .9rem; max-width: 100%; overflow-wrap: anywhere; box-shadow: var(--shadow); }
+.bubble > :first-child { margin-top: 0; }
+.bubble > :last-child { margin-bottom: 0; }
+.bubble.user { align-self: flex-end; background: var(--ink); color: #fff; max-width: 85%; border-bottom-right-radius: 4px; }
+.bubble.assistant { align-self: stretch; background: var(--surface); border-bottom-left-radius: 4px; }
+.bubble h3 { font-size: 1.1rem; margin: .4rem 0; }
+.bubble h4 { font-size: .95rem; margin: .8rem 0 .3rem; color: var(--ember); }
+.bubble ul, .bubble ol { padding-left: 1.2rem; margin: .3rem 0; }
+.bubble .items { padding-left: 0; }
+.item-sub.wrap { white-space: normal; }
+.composer { display: flex; flex-direction: column; gap: .5rem; }
+.composer textarea, .panel textarea { font: inherit; padding: .65rem .9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); width: 100%; resize: vertical; }
+.composer .row { display: flex; gap: .5rem; justify-content: flex-end; }
+.mic.listening { background: var(--very-high); border-color: var(--very-high); color: #fff; }
+.panel { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: .6rem .9rem; margin: .75rem 0; }
+.panel > summary { font-weight: 700; cursor: pointer; padding: .2rem 0; }
+.panel h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+.panel .row { display: flex; gap: .5rem; margin: .5rem 0; align-items: center; }
+.wrap-row { flex-wrap: wrap; }
+.pantry-item { display: inline-flex; align-items: center; gap: .25rem; }
+.pantry-item button { border: 0; background: none; font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; color: var(--ink-2); padding: 0 .1rem; }
+.import-preview { border: 1px dashed var(--line); border-radius: 12px; padding: .6rem; margin-top: .5rem; }
+.plain { padding-left: 1rem; }
+.checks { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .6rem; }
+.checks-title { font-weight: 700; margin: 0 0 .3rem; }
+.alerts { list-style: none; padding: 0; margin: .3rem 0; }
+.alerts li { background: #fff4f4; border-left: 3px solid var(--very-high); border-radius: 8px; padding: .4rem .6rem; margin: .3rem 0; font-size: .9rem; }
+.ok-line { color: var(--low); }
+.syn-mini details summary { cursor: pointer; color: var(--ember); margin-top: .2rem; }

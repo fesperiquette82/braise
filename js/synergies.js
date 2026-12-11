@@ -32,9 +32,9 @@ const join = (...res) => new RegExp(res.map((r) => r.source).join("|"));
 // Motifs partagés. « cuillère à café » ne doit pas compter comme du café.
 const COFFEE = /(?<!cuilleres? a |cuilleree a |cuiller a |cuil\. a |c\. a |c a )\bcafe\b/;
 // « sans lait », « lait de coco »… ne comptent pas comme du lait ; « lécithine de soja » ne compte pas comme du soja.
-const MILK = /(?<!sans )\blait\b(?! de coco| d'amande| d'avoine| de riz| de soja)/;
-const SOY = /(?<!sans |lecithine de |huile de )\bsoja\b/;
-const NOIX = /\bnoix\b(?! de (muscade|coco|beurre|saint-jacques|st-jacques|veau|jambon|cajou|pecan|macadamia)| du bresil)/;
+export const MILK = /(?<!sans )\blait\b(?! de coco| d'amande| d'avoine| de riz| de soja)/;
+export const SOY = /(?<!sans |lecithine de |huile de )\bsoja\b/;
+export const NOIX = /\bnoix\b(?! de (muscade|coco|beurre|saint-jacques|st-jacques|veau|jambon|cajou|pecan|macadamia)| du bresil)/;
 const GOOD_FAT = join(/huile (d'|de )?(olive|colza|noix|lin)|avocat/, NOIX, /amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame/);
 const PLANT_IRON = /lentille|pois chiche|haricots? (blancs?|rouges?|noirs?|secs?|coco)|tofu|quinoa|sarrasin|graines de courge/;
 

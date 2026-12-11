@@ -13,7 +13,7 @@ const { chromium } = require("playwright");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const shots = process.argv[2];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
-  ".png": "image/png", ".webmanifest": "application/manifest+json" };
+  ".png": "image/png", ".mjs": "text/javascript", ".webmanifest": "application/manifest+json" };
 
 const server = createServer(async (req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -182,6 +182,74 @@ await page.waitForSelector("#view-recipe .btn-refresh-stop");
 await shot("10-mise-a-jour");
 await page.waitForSelector("#view-recipe .btn-refresh", { timeout: 90000 });
 assert.match(await page.innerHTML("#view-recipe"), /399900000000\d/);
+
+// Cuisiner avec ce que j'ai : moteur local, placard, import Obsidian, puis Claude simulé
+await page.evaluate(() => { localStorage.setItem("braise.profile.v1", JSON.stringify({ mici: true, thyroid: true, lowIodine: true })); });
+await page.goto(base + "#/recettes");
+await page.reload();
+await page.waitForSelector(".cook-cta");
+await page.click(".cook-cta");
+await page.waitForSelector("#cook-input");
+assert.match(await page.textContent("#view-cook"), /Moteur local, sans IA/);
+await page.click("#panel-pantry summary");
+await page.click('[data-add="Curcuma"]');
+await page.click('[data-add="Poivre noir"]');
+await page.fill("#pantry-input", "huile d'olive, cumin");
+await page.click("#pantry-form button");
+assert.match(await page.textContent("#panel-pantry summary"), /Mon placard \(4\)/);
+await page.click("#panel-pantry details.sub summary");
+await page.fill("#pantry-paste", "---\ntags: cuisine\n---\n# Placard\n- [x] [[Gingembre]] (moulu)\n- [ ] Citron\n* Cannelle #epices");
+await page.click("#btn-pantry-paste");
+await page.waitForSelector(".import-preview");
+assert.match(await page.textContent(".import-preview"), /2 articles trouvés · 1 à racheter/);
+await page.click("#btn-imp-add");
+assert.match(await page.textContent("#panel-pantry summary"), /Mon placard \(6\)/);
+await page.fill("#cook-input", "J'ai des lentilles corail, des carottes et du riz");
+await page.click('#cook-form button[type="submit"]');
+await page.waitForSelector(".bubble.assistant.local");
+const local = await page.textContent(".bubble.assistant.local");
+assert.match(local, /Dahl de lentilles corail/);
+assert.match(local, /Associations à exploiter/);
+await shot("12-cuisiner-local");
+
+let claudeBody = null;
+await page.route("https://api.anthropic.com/**", (route) => {
+  const req = route.request();
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+  if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+  claudeBody = JSON.parse(req.postData());
+  const text = "## Velouté de carottes au curcuma\n*Pour 2 personnes · 25 min*\n### Ingrédients\n- 4 carottes\n- 1 c. à café de curcuma (placard)\n- 10 cl de crème fraîche\n### Préparation\n1. Cuire les carottes.\n2. Mixer avec la crème.";
+  const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  const pieces = text.match(/[\s\S]{1,40}/g);
+  const body = ev("message_start", { message: { id: "msg_test", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } })
+    + ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } })
+    + pieces.map((t) => ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: t } })).join("")
+    + ev("content_block_stop", { index: 0 })
+    + ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 60 } })
+    + ev("message_stop", {});
+  return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body });
+});
+await page.click("#panel-ai summary");
+await page.fill("#key-input", "sk-ant-test-0000000000");
+await page.click("#key-form button");
+assert.match(await page.textContent("#view-cook"), /✨ Claude/);
+await page.fill("#cook-input", "Et une soupe avec mes carottes ?");
+await page.click('#cook-form button[type="submit"]');
+await page.waitForSelector(".bubble.assistant:last-child .checks", { timeout: 20000 });
+const ai = await page.textContent(".bubble.assistant:last-child");
+assert.match(ai, /Velouté de carottes au curcuma/);
+assert.match(ai, /Laitage/, "la crème doit être signalée en régime pauvre en iode");
+assert.match(ai, /Curcuma \+ poivre noir/);
+assert.equal(claudeBody.model, "claude-opus-5-5");
+assert.equal(claudeBody.fallbacks, "default");
+const sys = typeof claudeBody.system === "string" ? claudeBody.system : JSON.stringify(claudeBody.system);
+assert.match(sys, /Régime pauvre en iode en cours/);
+assert.match(sys, /Gingembre/);
+assert.equal(claudeBody.messages.at(-1).content, "Et une soupe avec mes carottes ?");
+await shot("13-cuisiner-claude");
+await page.click("#btn-key-forget");
+await page.evaluate(() => localStorage.removeItem("braise.profile.v1"));
+await page.reload();
 
 // Historique
 await page.goto(base + "#/scan");

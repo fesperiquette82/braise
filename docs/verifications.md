@@ -85,3 +85,23 @@ Un quatrième agent indépendant a relu les corrections ci-dessus. Points corrig
 Points gardés : aucun point « faux » ou « dangereux » restant. Limite : les agents n'ont pas pu ouvrir PubMed (réseau de la session) ; leurs avis reposent sur des résumés de recherche web et leurs connaissances.
 
 Tests : 36 tests unitaires et parcours complet e2e réussis.
+
+## 2026-12-11 · « Cuisiner avec ce que j'ai » (chatbot de recettes)
+
+Périmètre : `js/chef.js` (consignes envoyées à Claude, règles par profil, contrôles automatiques GUARDS, compatIssues), textes santé et confidentialité de l'écran dans `js/app.js`, suggestions du placard (`js/pantry.js`). Relu par un agent vérificateur indépendant (lecture seule).
+
+Points corrigés :
+- **Dangereux** : aucune consigne d'hygiène pour les personnes sous traitement qui baisse l'immunité. Ajouté pour les profils MICI et polyarthrite : pas de viande, poisson, fruits de mer ni œufs crus ou peu cuits, pas de fromage au lait cru, crudités et herbes bien lavées.
+- **Dangereux** : le pamplemousse n'était pas dans les consignes envoyées à Claude (seul le contrôle après coup le repérait). Ajouté : pas de pamplemousse, pomelo ni orange amère. Ajouté aussi : pas d'alcool dans les recettes, même en cuisson.
+- Les règles du profil passent explicitement avant les principes et les associations.
+- Poussée : ajout « pas de piment ni d'épices fortes, peu gras, pas de friture ». Fausses alertes supprimées (« mais » conjonction, « son » possessif, « retirez la peau », « une noisette de beurre ») ; ajout de roquette, mâche, framboise, kiwi, artichaut, quinoa, boulgour, piment.
+- Régime pauvre en iode : le blanc d'œuf est en général autorisé (seuls l'œuf entier et le jaune sont signalés) ; soja « très peu d'iode » au lieu de « pas d'iode » ; sel fluoré et gros sel signalés ; nombreux fromages, glaces, produits de la mer et algues ajoutés ; crème de coco et beurre de cacahuète ne sont plus pris pour des laitages.
+- Lactose : skyr, faisselle, petit-suisse, glace et lait en poudre ajoutés.
+- Suggestion du placard : « Sel iodé » pour tous (recommandé en population générale) ; « Sel non iodé » seulement en régime pauvre en iode.
+- Titre de section de la réponse : « Ce qui va dans le sens anti-inflammatoire » au lieu de « Pourquoi c'est anti-inflammatoire ».
+- Confidentialité : l'écran précise que le profil de santé est envoyé à Anthropic (société américaine) et conservé un temps limité selon sa politique.
+- Contrôle automatique : présenté comme « par mots-clés, incomplet ».
+
+Points gardés : aucun. Limite : le vérificateur n'a pas pu consulter les sources en ligne (PubMed, protocole ATA, notices des médicaments, Ciqual) ; ses références viennent de ses connaissances et restent à confirmer. Une recette écrite en direct par Claude ne peut pas être relue à l'avance : elle passe par le contrôle automatique et porte un avertissement.
+
+Tests : 44 tests unitaires (dont non-régression des corrections) et parcours complet e2e réussis, avec Claude simulé.
