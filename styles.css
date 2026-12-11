@@ -158,12 +158,15 @@ input[type="search"], #manual-code {
 .tag { font-size: .72rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; flex: none; align-self: start; }
 .tag.pro { background: #ffe3e3; color: #c92a2a; }
 .tag.anti { background: #d3f9d8; color: #2b8a3e; }
-.dii { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
-.dii li { display: grid; grid-template-columns: 9.5rem 1fr 3.2rem; align-items: center; gap: .5rem; font-size: .82rem; }
-.dii .track { position: relative; height: 10px; }
-.dii .track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--ink-2); opacity: .4; }
-.dii .track span { position: absolute; top: 0; height: 100%; border-radius: 3px; }
+.dii { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .55rem; }
+.dii li { display: grid; grid-template-columns: 9.5rem 1fr 3.2rem; align-items: center; column-gap: .5rem; row-gap: .15rem; font-size: .85rem; padding-bottom: .55rem; border-bottom: 1px solid var(--line); }
+.dii .dii-name { font-weight: 600; }
+.dii .track { position: relative; height: 10px; background: #f1ebe4; border-radius: 3px; }
+.dii .track span { position: absolute; left: 0; top: 0; height: 100%; border-radius: 3px; }
+.dii.anti .track span { background: var(--low); }
+.dii.pro .track span { background: var(--very-high); }
 .dii .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.dii .dii-foods { grid-column: 1 / -1; color: var(--ink-2); font-size: .8rem; line-height: 1.4; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .cols ul { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
 .cols h3 { margin-top: 0; }

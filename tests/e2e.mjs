@@ -102,10 +102,14 @@ assert.equal((await page.$$("#basket-items .item")).length, 3);
 // Liste
 await page.goto(base + "#/liste");
 await page.waitForSelector(".dii li");
+assert.equal((await page.textContent(".dii.anti li .dii-name")).trim(), "Curcuma");
+assert.match(await page.textContent(".dii.anti li .dii-foods"), /curry/);
 await shot("4-liste");
+await page.fill("#list-q", "sardines");
+assert.match(await page.textContent("#view-list"), /Oméga-3/);
 await page.fill("#list-q", "E471");
 assert.match(await page.textContent("#view-list"), /Mono- et diglycérides/);
-await page.click('.chip[data-f="anti"]');
+await page.click('#view-list .chip[data-f="anti"]');
 await page.fill("#list-q", "");
 
 // Méthode

@@ -402,10 +402,17 @@ function renderList() {
   const additives = ADDITIVE_RULES.filter((r) => want("pro") && match(r.name, r.codes.join(" "), r.why));
   const ingredients = INGREDIENT_RULES.filter((r) => want(r.kind) && match(r.label, r.why));
   const nutrients = NUTRIENT_RULES.filter((r) => want(r.kind) && match(r.label, r.why));
-  const dii = DII.filter((d) => want(d.value > 0 ? "pro" : "anti") && match(d.name));
+  const dii = DII.filter((d) => want(d.value > 0 ? "pro" : "anti") && match(d.name, d.foods));
+  const diiAnti = dii.filter((d) => d.value < 0).sort((a, b) => a.value - b.value);
+  const diiPro = dii.filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
   const edipPro = want("pro") ? EDIP.pro.filter((x) => match(x)) : [];
   const edipAnti = want("anti") ? EDIP.anti.filter((x) => match(x)) : [];
   const maxAbs = Math.max(...DII.map((d) => Math.abs(d.value)));
+  const diiRows = (rows, kind) => `<ul class="dii ${kind}">${rows.map((d) => `<li>
+      <span class="dii-name">${esc(d.name)}</span>
+      <span class="track"><span style="width:${(Math.abs(d.value) / maxAbs) * 100}%"></span></span>
+      <span class="val">${(d.value > 0 ? "+" : "") + d.value.toFixed(3).replace(".", ",")}</span>
+      <span class="dii-foods">${esc(d.foods)}</span></li>`).join("")}</ul>`;
 
   const refItem = (title, kind, body, src) => `<li><div class="ref-head"><span>${esc(title)}</span>
       <span class="tag ${kind}">${kind === "pro" ? "pro-inflammatoire" : "anti-inflammatoire"}</span></div>
@@ -419,6 +426,12 @@ function renderList() {
       ${[["all", "Tout"], ["pro", "Pro-inflammatoires"], ["anti", "Anti-inflammatoires"]].map(([id, l]) =>
         `<button class="chip" data-f="${id}" aria-pressed="${listFilter === id}">${l}</button>`).join("")}
     </div>
+
+    ${dii.length ? `<h2>Nutriments et composés (DII)</h2>
+      <p class="muted small">Poids de chaque nutriment dans le Dietary Inflammatory Index, avec des aliments qui en apportent. Plus la barre est longue, plus l'effet est marqué.</p>
+      ${diiAnti.length ? `<h3 style="color:var(--low)">Anti-inflammatoires, du plus au moins marqué</h3>${diiRows(diiAnti, "anti")}` : ""}
+      ${diiPro.length ? `<h3 style="color:var(--very-high)">Pro-inflammatoires, du plus au moins marqué</h3>${diiRows(diiPro, "pro")}` : ""}
+      <p class="muted small">Valeurs recopiées de l'article ; à vérifier dans son tableau avant tout usage sérieux. Les aliments cités sont des exemples de sources, pas des recommandations adaptées à votre profil.</p>${sourceLink("dii")}` : ""}
 
     ${additives.length ? `<h2>Additifs à surveiller</h2><ul class="ref">${additives.map((r) =>
       refItem(`${r.name} — ${r.codes.map((c) => c.toUpperCase()).join(", ")}`, "pro", r.why, r.source)).join("")}</ul>` : ""}
@@ -434,15 +447,7 @@ function renderList() {
       </div>
       <p class="muted small">${esc(EDIP.note)}</p>${sourceLink("edip")}` : ""}
 
-    ${dii.length ? `<h2>Nutriments et composés (DII)</h2>
-      <p class="muted small">Score d'effet de chaque paramètre : à droite, pro-inflammatoire ; à gauche, anti-inflammatoire.</p>
-      <ul class="dii">${dii.map((d) => {
-        const w = (Math.abs(d.value) / maxAbs) * 50;
-        const pos = d.value > 0 ? `left:50%;width:${w}%;background:var(--very-high)` : `left:${50 - w}%;width:${w}%;background:var(--low)`;
-        return `<li><span>${esc(d.name)}</span><span class="track"><span style="${pos}"></span></span>
-          <span class="val">${(d.value > 0 ? "+" : "") + d.value.toFixed(3).replace(".", ",")}</span></li>`;
-      }).join("")}</ul>
-      <p class="muted small">Valeurs recopiées de l'article ; à vérifier dans son tableau avant tout usage sérieux.</p>${sourceLink("dii")}` : ""}
+
 
     ${!additives.length && !ingredients.length && !nutrients.length && !dii.length && !edipPro.length && !edipAnti.length
       ? `<p class="muted">Aucun résultat pour « ${esc(listQuery)} ».</p>` : ""}`;
