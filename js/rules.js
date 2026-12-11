@@ -1,4 +1,4 @@
-// Règles du score Braise.
+// Règles du score Douce Assiette.
 // Toutes les règles sont des heuristiques transparentes, inspirées de la littérature
 // citée ; elles ne constituent pas un indice validé cliniquement.
 

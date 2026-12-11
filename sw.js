@@ -1,6 +1,6 @@
 // Service worker : l'application fonctionne hors ligne ; les données Open Food Facts
 // passent toujours par le réseau (avec le cache local de l'application).
-const VERSION = "braise-v5";
+const VERSION = "douce-assiette-v6";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/scoring.js", "js/rules.js", "js/profiles.js", "js/recipes.js", "data/recipe-products.json", "js/off.js", "js/store.js", "js/reference.js",

@@ -8,7 +8,7 @@ import { scoreProduct, normalizeText } from "../js/scoring.js";
 import { slimProduct } from "../js/store.js";
 
 const OFF = "https://world.openfoodfacts.org";
-const UA = "Braise/0.2 (application personnelle ; preselection de recettes)";
+const UA = "DouceAssiette/0.3 (application personnelle ; preselection de recettes)";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PROFILES = {
   general: undefined,

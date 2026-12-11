@@ -420,7 +420,7 @@ function renderList() {
 
   v.innerHTML = `
     <h1>Liste pro- et anti-inflammatoire</h1>
-    <p class="muted small">Ce que Braise repère dans les produits, et les deux grandes références scientifiques sur lesquelles il s'appuie.</p>
+    <p class="muted small">Ce que Douce Assiette repère dans les produits, et les deux grandes références scientifiques sur lesquelles il s'appuie.</p>
     <input type="search" id="list-q" placeholder="Rechercher (ex. E471, sucre, curcuma…)" value="${esc(listQuery)}" aria-label="Rechercher dans la liste">
     <div class="chips" role="group" aria-label="Filtrer">
       ${[["all", "Tout"], ["pro", "Pro-inflammatoires"], ["anti", "Anti-inflammatoires"]].map(([id, l]) =>
@@ -493,7 +493,7 @@ function renderAbout() {
       <li><strong>Ablation de la thyroïde</strong> : alertes sur la prise du Levothyrox (soja, café, calcium, fer, fibres), sans effet sur le score. En option, régime pauvre en iode : laitages, œufs, produits de la mer, algues et sel iodé fortement pénalisés.</li>
     </ul>
     <h2>Le panier</h2>
-    <p>Le score du panier est la moyenne des scores de ses produits, pondérée par leur quantité. Braise indique aussi les facteurs qui reviennent le plus et les produits à remplacer en priorité.</p>
+    <p>Le score du panier est la moyenne des scores de ses produits, pondérée par leur quantité. Douce Assiette indique aussi les facteurs qui reviennent le plus et les produits à remplacer en priorité.</p>
     <h2>Niveaux</h2>
     <ul>${GRADES.map((g) => `<li><span style="color:${g.color};font-weight:700">${esc(g.label)}</span> : ${g.min} et plus</li>`).join("")}</ul>
     <div class="note">

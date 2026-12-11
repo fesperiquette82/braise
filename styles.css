@@ -36,7 +36,7 @@ a { color: var(--ember); }
   padding-top: calc(.75rem + env(safe-area-inset-top));
   background: var(--ink); color: #fff;
 }
-.brand { display: flex; align-items: center; gap: .5rem; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.15rem; }
+.brand { display: flex; align-items: center; gap: .5rem; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.1rem; white-space: nowrap; flex-shrink: 0; letter-spacing: -.01em; }
 .tagline { font-size: .8rem; opacity: .7; }
 
 main { max-width: 640px; margin: 0 auto; padding: 1rem; outline: none; }

@@ -1,4 +1,4 @@
-// Recettes de Braise. Les ingrédients emballés renvoient à une catégorie Open Food Facts :
+// Recettes de Douce Assiette. Les ingrédients emballés renvoient à une catégorie Open Food Facts :
 // de vrais produits (avec code-barres) y sont présélectionnés par tools/build-recipe-products.mjs.
 // flare : compatible avec une poussée de MICI (pauvre en fibres, aliments cuits, pelés ou mixés).
 // lowIodine : compatible avec un régime pauvre en iode (pas de laitage, œuf, produit de la mer, algue).

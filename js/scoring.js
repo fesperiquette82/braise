@@ -1,4 +1,4 @@
-// Calcul du score Braise (0 = charge inflammatoire très élevée, 100 = très faible).
+// Calcul du score Douce Assiette (0 = charge inflammatoire très élevée, 100 = très faible).
 // Module pur : aucune dépendance au navigateur, testable avec Node.
 
 import {

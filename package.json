@@ -1,1 +1,1 @@
-{"type":"module","name":"braise","private":true,"scripts":{"test":"node --test tests/*.test.mjs"}}
+{"type":"module","name":"douce-assiette","private":true,"scripts":{"test":"node --test tests/*.test.mjs"}}

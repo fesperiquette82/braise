@@ -1,4 +1,4 @@
-# Braise
+# Douce Assiette
 
 Scanner de courses qui mesure la **charge inflammatoire** des produits alimentaires et de tout le panier.
 
