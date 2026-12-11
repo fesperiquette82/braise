@@ -32,7 +32,7 @@ const errors = [];
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1 });
 page.on("pageerror", (e) => errors.push(e.message));
-page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+page.on("console", (m) => { if (m.type() === "error" && !/status of 429/.test(m.text())) errors.push(m.text()); }); // 429 : quota Gemini simulé
 
 let searches = 0;
 await page.route("https://world.openfoodfacts.org/**", (route) => {
@@ -229,15 +229,46 @@ await page.route("https://api.anthropic.com/**", (route) => {
     + ev("message_stop", {});
   return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body });
 });
+// Gemini (gratuit) d'abord : quota épuisé, puis réponse normale
+let geminiMode = "quota";
+let geminiBody = null;
+await page.route("https://generativelanguage.googleapis.com/**", (route) => {
+  const req = route.request();
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+  if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+  geminiBody = JSON.parse(req.postData());
+  if (geminiMode === "quota") {
+    return route.fulfill({ status: 429, headers: { ...cors, "content-type": "application/json" },
+      body: JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED" } }) });
+  }
+  const text = "## Soupe de carottes au gingembre\n*Pour 2 personnes · 30 min*\n### Ingrédients\n- 4 carottes\n- 1 c. à café de gingembre (placard)\n### Préparation\n1. Cuire puis mixer.";
+  const chunk = (t, fin) => `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: t }] }, ...(fin ? { finishReason: "STOP" } : {}) }] })}\r\n\r\n`;
+  const pieces = text.match(/[\s\S]{1,40}/g);
+  const body = pieces.map((t, i) => chunk(t, i === pieces.length - 1)).join("");
+  return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body });
+});
 await page.click("#panel-ai summary");
-await page.fill("#key-input", "sk-ant-test-0000000000");
-await page.click("#key-form button");
-assert.match(await page.textContent("#view-cook"), /✨ Claude/);
+assert.equal(await page.isChecked('input[name="ai-mode"][value="AUTO"]'), true);
+await page.fill('form.key-form[data-key="gemini"] input', "AIzaTEST00000000000000000000");
+await page.click('form.key-form[data-key="gemini"] button');
+assert.match(await page.textContent("#view-cook"), /✨ Gemini/);
+await page.fill("#cook-input", "Une soupe avec mes carottes ?");
+await page.click('#cook-form button[type="submit"]');
+await page.waitForSelector(".bubble.assistant.local:last-child", { timeout: 20000 });
+assert.match(await page.textContent(".bubble.assistant:last-child"), /Gemini : quota gratuit épuisé/);
+assert.equal(geminiBody.contents.at(-1).parts[0].text, "Une soupe avec mes carottes ?");
+assert.match(JSON.stringify(geminiBody.systemInstruction ?? geminiBody), /Régime pauvre en iode en cours/);
+
+// Claude en relais
+await page.fill('form.key-form[data-key="claude"] input', "sk-ant-test-0000000000");
+await page.click('form.key-form[data-key="claude"] button');
+assert.match(await page.textContent("#view-cook"), /✨ Gemini puis Claude/);
 await page.fill("#cook-input", "Et une soupe avec mes carottes ?");
 await page.click('#cook-form button[type="submit"]');
 await page.waitForSelector(".bubble.assistant:last-child .checks", { timeout: 20000 });
 const ai = await page.textContent(".bubble.assistant:last-child");
 assert.match(ai, /Velouté de carottes au curcuma/);
+assert.match(ai, /Réponse de Claude \(Gemini : quota gratuit épuisé/);
 assert.match(ai, /Laitage/, "la crème doit être signalée en régime pauvre en iode");
 assert.match(ai, /Curcuma \+ poivre noir/);
 assert.equal(claudeBody.model, "claude-opus-5-5");
@@ -247,7 +278,20 @@ assert.match(sys, /Régime pauvre en iode en cours/);
 assert.match(sys, /Gingembre/);
 assert.equal(claudeBody.messages.at(-1).content, "Et une soupe avec mes carottes ?");
 await shot("13-cuisiner-claude");
-await page.click("#btn-key-forget");
+
+// Gemini disponible : il répond, et reçoit la réponse précédente de Claude dans l'historique
+geminiMode = "ok";
+await page.fill("#cook-input", "Une variante plus douce ?");
+await page.click('#cook-form button[type="submit"]');
+await page.waitForSelector(".bubble.assistant:last-child .provider-line", { timeout: 20000 });
+const gem = await page.textContent(".bubble.assistant:last-child");
+assert.match(gem, /Soupe de carottes au gingembre/);
+assert.match(gem, /Réponse de Gemini/);
+assert.equal(geminiBody.contents.length, 3);
+assert.equal(geminiBody.contents[1].role, "model");
+assert.match(geminiBody.contents[1].parts[0].text, /Velouté de carottes/);
+await page.click('#panel-ai [data-forget="gemini"]');
+await page.click('#panel-ai [data-forget="claude"]');
 await page.evaluate(() => localStorage.removeItem("braise.profile.v1"));
 await page.reload();
 

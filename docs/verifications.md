@@ -105,3 +105,13 @@ Points corrigés :
 Points gardés : aucun. Limite : le vérificateur n'a pas pu consulter les sources en ligne (PubMed, protocole ATA, notices des médicaments, Ciqual) ; ses références viennent de ses connaissances et restent à confirmer. Une recette écrite en direct par Claude ne peut pas être relue à l'avance : elle passe par le contrôle automatique et porte un avertissement.
 
 Tests : 44 tests unitaires (dont non-régression des corrections) et parcours complet e2e réussis, avec Claude simulé.
+
+## 2026-12-11 · Gemini gratuit puis Claude (mode Auto)
+
+Périmètre : ajout de Gemini comme fournisseur (js/ai.js), sur le modèle de BibinoTag. Aucun contenu santé nouveau ni modifié : les consignes (`systemPrompt`) et le contrôle automatique (`checkRecipeText`) relus le même jour s'appliquent tels quels aux deux fournisseurs. Pas de nouvelle relecture par le vérificateur.
+
+Textes ajoutés, hors santé (confidentialité) : avec l'offre gratuite de l'API Gemini, Google peut utiliser les demandes pour améliorer ses produits et des personnes peuvent les relire (conditions additionnelles de l'API Gemini, versions 2025 consultées par recherche web ; la version en vigueur, mars 2026, n'a pas pu être lue en entier) ; par défaut, Anthropic n'utilise pas les demandes faites par l'API pour l'entraînement.
+
+Limite : un modèle plus petit (Gemini Flash) peut suivre moins bien les consignes ; le contrôle automatique et l'avertissement « recette écrite par une IA » restent affichés sous chaque réponse.
+
+Tests : 52 tests unitaires (dont la bascule entre fournisseurs : quota 429, surcharge 503/529, clé refusée, échec en cours de réponse) et parcours e2e avec Gemini et Claude simulés.

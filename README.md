@@ -10,7 +10,7 @@ Scanner de courses qui mesure la **charge inflammatoire** des produits alimentai
 - Panier : score moyen pondéré par la quantité, facteurs qui pèsent le plus, produits à remplacer.
 - « Trouver mieux » : produits mieux notés de la même catégorie.
 - Liste de référence : additifs, ingrédients, groupes d'aliments (EDIP) et nutriments (DII).
-- « Cuisiner avec ce que j'ai » : dites (dictée) ou écrivez vos ingrédients ; recette orientée anti-inflammatoire adaptée au profil. Moteur local sans IA, ou Claude avec votre propre clé API ; chaque recette générée est contrôlée selon le profil. Placard d'assaisonnements importable et exportable en note Obsidian.
+- « Cuisiner avec ce que j'ai » : dites (dictée) ou écrivez vos ingrédients ; recette orientée anti-inflammatoire adaptée au profil. Moteur local sans IA, ou IA avec vos propres clés : Gemini (offre gratuite) puis Claude en relais, comme dans BibinoTag ; chaque recette générée est contrôlée selon le profil. Placard d'assaisonnements importable et exportable en note Obsidian.
 - Application web installable (PWA), sans serveur ni compte : panier et historique restent sur le téléphone.
 
 ## Le score
@@ -45,6 +45,6 @@ La caméra exige HTTPS (ou localhost).
 | `js/store.js` | panier et historique (localStorage) |
 | `js/chef.js` | « Cuisiner avec ce que j'ai » : moteur local, consignes pour Claude, contrôle des recettes générées |
 | `js/pantry.js` | placard, import et export Markdown (Obsidian) |
-| `js/claude.js` | appel à Claude depuis le navigateur (clé de l'utilisateur) |
-| `vendor/anthropic-sdk.mjs` | SDK officiel Anthropic en un fichier (`sh tools/build-anthropic-sdk.sh`) |
+| `js/ai.js` | choix du fournisseur d'IA (Auto : Gemini gratuit puis Claude ; Gemini seul ; Claude seul), clés de l'utilisateur |
+| `vendor/anthropic-sdk.mjs`, `vendor/google-genai.mjs` | SDK officiels Anthropic et Google en un fichier chacun (`sh tools/build-ai-sdks.sh`) |
 | `sw.js`, `manifest.webmanifest` | mode hors ligne et installation |

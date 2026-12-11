@@ -300,3 +300,9 @@ input[type="search"], #manual-code {
 .alerts li { background: #fff4f4; border-left: 3px solid var(--very-high); border-radius: 8px; padding: .4rem .6rem; margin: .3rem 0; font-size: .9rem; }
 .ok-line { color: var(--low); }
 .syn-mini details summary { cursor: pointer; color: var(--ember); margin-top: .2rem; }
+.ai-modes { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0; }
+.ai-mode { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: .5rem .7rem; }
+.ai-mode > span { display: flex; flex-direction: column; }
+.ai-mode input { margin-top: .25rem; accent-color: var(--ember); }
+.key-row { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.provider-line { margin-top: .6rem; }

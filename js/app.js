@@ -12,7 +12,7 @@ import { usableProducts, pickProducts } from "./pick.js";
 import { SYNERGIES, CONFLICTS, SYNERGY_SOURCES, EVIDENCE_LABELS, analyzeSynergies } from "./synergies.js";
 import { pantry, PANTRY_SUGGESTIONS, parsePantryMarkdown, pantryToMarkdown } from "./pantry.js";
 import { matchRecipes, pairingsFor, checkRecipeText, systemPrompt, compatIssues } from "./chef.js";
-import { claudeKey, askClaude, describeError } from "./claude.js";
+import { AI_MODES, PROVIDER_LABELS, aiKeys, aiMode, providersFor, hasAnyAi, askAI } from "./ai.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -858,7 +858,7 @@ async function renderRecipe(id) {
 
 // ---------- Cuisiner avec ce que j'ai ----------
 
-const cook = { chat: [], api: [], meal: null, busy: false, abort: null, importPreview: null };
+const cook = { chat: [], turns: [], meal: null, busy: false, abort: null, importPreview: null };
 let recognition = null;
 
 /** Markdown minimal et sûr (titres, listes, gras, italique) pour les réponses de Claude. */
@@ -908,7 +908,7 @@ function localAnswer(text) {
   const cards = [...pairs.present.map((s) => synergyMini(s, "have")), ...pairs.suggest.map((s) => synergyMini(s, "suggest")), ...pairs.conflicts.map((c) => synergyMini(c, "conflict"))];
   return recipesHtml
     + (cards.length ? `<p>Associations à exploiter avec vos ingrédients${items.length ? " et votre placard" : ""} :</p><ul class="syns">${cards.join("")}</ul>` : "")
-    + (claudeKey.get() ? "" : `<p class="muted small">Moteur local, sans IA. Pour une recette inventée sur mesure, ajoutez une clé Claude dans « Réglages de l'IA ».</p>`);
+    + (hasAnyAi() ? "" : `<p class="muted small">Moteur local, sans IA. Pour une recette inventée sur mesure, ajoutez une clé Gemini (gratuite) ou Claude dans « Réglages de l'IA ».</p>`);
 }
 
 const bubble = (m) => `<div class="bubble ${m.role}${m.local ? " local" : ""}">${m.role === "user" ? `<p>${esc(m.text)}</p>` : m.html}</div>`;
@@ -923,36 +923,39 @@ function renderChat() {
 async function sendCook(text) {
   if (cook.busy) return;
   cook.chat.push({ role: "user", text });
-  const key = claudeKey.get();
-  if (!key) {
+  const providers = providersFor();
+  if (!providers.length) {
     cook.chat.push({ role: "assistant", local: true, html: localAnswer(text) });
     renderCook();
     return;
   }
-  const msg = { role: "assistant", html: `<p><span class="small-spinner"></span> Claude réfléchit…</p>` };
+  const waiting = (p) => `<p><span class="small-spinner"></span> ${PROVIDER_LABELS[p]} réfléchit…</p>`;
+  const msg = { role: "assistant", html: waiting(providers[0]) };
   cook.chat.push(msg);
-  cook.api.push({ role: "user", content: text });
+  const turns = [...cook.turns, { role: "user", text }];
   cook.busy = true;
   cook.abort = new AbortController();
   renderCook();
   const el = () => views.cook.querySelector(".bubble.assistant:last-child");
+  const show = () => { const b = el(); if (b) b.innerHTML = msg.html; };
   let acc = "";
   try {
-    const final = await askClaude({
-      apiKey: key, system: systemPrompt(profile, pantry.all(), cook.meal), messages: cook.api, signal: cook.abort.signal,
-      onText: (d) => { acc += d; msg.html = md(acc); const b = el(); if (b) b.innerHTML = msg.html; },
+    const r = await askAI({
+      system: systemPrompt(profile, pantry.all(), cook.meal), turns, signal: cook.abort.signal,
+      onText: (d) => { acc += d; msg.html = md(acc); show(); },
+      onReset: () => { acc = ""; msg.html = `<p><span class="small-spinner"></span> On passe au fournisseur suivant…</p>`; show(); },
     });
-    if (final.stop_reason === "refusal") {
-      cook.api.pop();
-      msg.html = `<p>Claude n'a pas pu répondre à cette demande. Reformulez-la en parlant de vos ingrédients.</p>`;
+    const by = `<p class="muted small provider-line">Réponse de ${PROVIDER_LABELS[r.provider]}${r.skipped.length ? ` (${esc(r.skipped.join(" "))})` : ""}</p>`;
+    if (r.refused) {
+      msg.html = `<p>${PROVIDER_LABELS[r.provider]} n'a pas pu répondre à cette demande. Reformulez-la en parlant de vos ingrédients.</p>${by}`;
     } else {
-      cook.api.push({ role: "assistant", content: final.content });
-      msg.html = md(acc) + (final.stop_reason === "max_tokens" ? `<p class="muted small">Réponse coupée car trop longue.</p>` : "") + checksHtml(acc);
+      cook.turns = [...turns, { role: "assistant", text: acc, claude: r.claude }];
+      msg.html = md(acc) + (r.truncated ? `<p class="muted small">Réponse coupée car trop longue.</p>` : "") + checksHtml(acc) + by;
     }
   } catch (e) {
-    cook.api.pop();
-    msg.local = true;
-    msg.html = `<p class="status error">${esc(await describeError(e))}</p>${localAnswer(text)}`;
+    const aborted = cook.abort?.signal.aborted;
+    msg.local = !aborted;
+    msg.html = aborted ? `<p class="muted">Réponse interrompue.</p>` : `<p class="status error">${esc(e.message)}</p>${localAnswer(text)}`;
   } finally {
     cook.busy = false;
     cook.abort = null;
@@ -1016,33 +1019,45 @@ function pantryPanel() {
     </div>` : ""}`;
 }
 
-function settingsPanel() {
-  const key = claudeKey.get();
-  return `
-    ${key ? `<p class="small">Clé enregistrée : <code>${esc(key.slice(0, 10))}…${esc(key.slice(-4))}</code></p>
-      <button type="button" class="btn btn-small" id="btn-key-forget">Oublier la clé</button>`
-    : `<form id="key-form" class="row" autocomplete="off">
-        <input id="key-input" type="password" placeholder="sk-ant-…" aria-label="Clé API Claude">
+function keyRow(p, placeholder) {
+  const key = aiKeys[p].get();
+  return key ? `<p class="small key-row"><strong>${PROVIDER_LABELS[p]}</strong> : clé <code>${esc(key.slice(0, 8))}…${esc(key.slice(-4))}</code>
+      <button type="button" class="link small" data-forget="${p}">Oublier</button></p>`
+    : `<form class="row key-form" data-key="${p}" autocomplete="off">
+        <input type="password" placeholder="${placeholder}" aria-label="Clé API ${PROVIDER_LABELS[p]}">
         <button class="btn" type="submit">Enregistrer</button>
-      </form>`}
+      </form>`;
+}
+
+function settingsPanel() {
+  const mode = aiMode.get();
+  return `
+    <div class="ai-modes" role="radiogroup" aria-label="Moteur d'IA">
+      ${Object.entries(AI_MODES).map(([id, m]) => `<label class="ai-mode"><input type="radio" name="ai-mode" value="${id}" ${id === mode ? "checked" : ""}>
+        <span><strong>${m.label}</strong><span class="muted small">${m.hint}</span></span></label>`).join("")}
+    </div>
+    <h3>Gemini (Google), gratuit</h3>
+    ${keyRow("gemini", "Clé Gemini (AIza…)")}
+    <p class="muted small">Clé gratuite sur Google AI Studio (aistudio.google.com, « Get API key »). Avec l'offre gratuite, Google peut utiliser vos demandes pour améliorer ses produits, et des personnes peuvent les relire : vos ingrédients et votre profil de santé en font partie.</p>
+    <h3>Claude (Anthropic), payant</h3>
+    ${keyRow("claude", "Clé Claude (sk-ant-…)")}
+    <p class="muted small">Clé sur la console Claude (platform.claude.com, rubrique « API keys ») ; fixez-y une limite de dépenses. Comptez quelques centimes par recette. Par défaut, Anthropic n'utilise pas les demandes faites par l'API pour entraîner ses modèles.</p>
     <ul class="small muted plain">
-      <li>Sans clé, l'application utilise son moteur local : elle cherche parmi ses recettes et ses associations vérifiées.</li>
-      <li>Avec une clé, Claude invente une recette sur mesure. Créez la clé sur la console Claude (platform.claude.com, rubrique « API keys ») et fixez-y une limite de dépenses. Comptez quelques centimes par recette.</li>
-      <li>La clé reste sur ce téléphone et n'est envoyée qu'à Anthropic.</li>
-      <li>Vos ingrédients, votre placard et votre profil de santé (maladies et situations cochées) sont envoyés à Anthropic, la société américaine qui fait fonctionner Claude, et conservés un temps limité selon sa politique. Ne cochez que ce que vous acceptez de partager.</li>
+      <li>Sans aucune clé, l'application utilise son moteur local : elle cherche parmi ses recettes et ses associations vérifiées, sans rien envoyer.</li>
+      <li>Les clés restent sur ce téléphone et ne sont envoyées qu'à leur fournisseur. Vos ingrédients, votre placard et votre profil de santé (situations cochées) sont envoyés au fournisseur qui répond (Google ou Anthropic, sociétés américaines). Ne cochez que ce que vous acceptez de partager.</li>
     </ul>`;
 }
 
 function renderCook() {
   const v = views.cook;
-  const key = claudeKey.get();
+  const providers = providersFor();
   const draft = $("#cook-input", v)?.value || "";
   const openPanels = [...v.querySelectorAll("details.panel[open]")].map((d) => d.id);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   v.innerHTML = `
     <a href="#/recettes" class="back">← Recettes</a>
     <h1>Cuisiner avec ce que j'ai</h1>
-    <p class="muted small">Profil : <a href="#/profil">${esc(profileSummary(profile))}</a> · <span class="mode ${key ? "mode-ai" : ""}">${key ? "✨ Claude" : "Moteur local, sans IA"}</span></p>
+    <p class="muted small">Profil : <a href="#/profil">${esc(profileSummary(profile))}</a> · <span class="mode ${providers.length ? "mode-ai" : ""}">${providers.length ? "✨ " + providers.map((p) => PROVIDER_LABELS[p]).join(" puis ") : "Moteur local, sans IA"}</span></p>
     <div id="chat" class="chat" aria-live="polite"></div>
     <form id="cook-form" class="composer" autocomplete="off">
       <div class="chips" role="group" aria-label="Pour quel repas">
@@ -1080,7 +1095,7 @@ function renderCook() {
   const stop = $("#btn-cook-stop", v);
   if (stop) stop.onclick = () => cook.abort?.abort();
   const fresh = $("#btn-new-chat", v);
-  if (fresh) fresh.onclick = () => { cook.chat = []; cook.api = []; renderCook(); };
+  if (fresh) fresh.onclick = () => { cook.chat = []; cook.turns = []; renderCook(); };
 
   v.querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => { pantry.remove(b.dataset.rm); renderCook(); }; });
   v.querySelectorAll("[data-add]").forEach((b) => { b.onclick = () => { pantry.add(b.dataset.add); renderCook(); }; });
@@ -1111,17 +1126,20 @@ function renderCook() {
     $("#btn-imp-replace", v).onclick = () => { const n = chosen(); pantry.clear(); pantry.add(n); cook.importPreview = null; toast("Placard remplacé"); renderCook(); };
     $("#btn-imp-cancel", v).onclick = () => { cook.importPreview = null; renderCook(); };
   }
-  const keyForm = $("#key-form", v);
-  if (keyForm) keyForm.onsubmit = (e) => {
-    e.preventDefault();
-    const k = $("#key-input", v).value.trim();
-    if (!/^sk-ant-/.test(k)) { toast("Une clé Claude commence par « sk-ant- »"); return; }
-    claudeKey.set(k);
-    toast("Clé enregistrée sur ce téléphone");
-    renderCook();
-  };
-  const forget = $("#btn-key-forget", v);
-  if (forget) forget.onclick = () => { claudeKey.clear(); cook.api = []; toast("Clé supprimée"); renderCook(); };
+  v.querySelectorAll('input[name="ai-mode"]').forEach((r) => { r.onchange = () => { aiMode.set(r.value); renderCook(); }; });
+  const KEY_FORMAT = { claude: [/^sk-ant-/, "Une clé Claude commence par « sk-ant- »"], gemini: [/^[\w-]{20,}$/, "Cette clé Gemini semble incomplète"] };
+  v.querySelectorAll("form.key-form").forEach((f) => {
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const p = f.dataset.key;
+      const k = f.querySelector("input").value.trim();
+      if (!KEY_FORMAT[p][0].test(k)) { toast(KEY_FORMAT[p][1]); return; }
+      aiKeys[p].set(k);
+      toast(`Clé ${PROVIDER_LABELS[p]} enregistrée sur ce téléphone`);
+      renderCook();
+    };
+  });
+  v.querySelectorAll("[data-forget]").forEach((b) => { b.onclick = () => { aiKeys[b.dataset.forget].clear(); toast("Clé supprimée"); renderCook(); }; });
   const last = v.querySelector(".bubble:last-child");
   if (cook.chat.length && last) last.scrollIntoView({ block: "nearest" });
 }
