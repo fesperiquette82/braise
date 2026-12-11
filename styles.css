@@ -237,3 +237,12 @@ input[type="search"], #manual-code {
 .ing select { margin-top: .3rem; font: inherit; font-size: .8rem; padding: .35rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); width: 100%; min-width: 0; text-overflow: ellipsis; }
 .steps { padding-left: 1.3rem; }
 .steps li { margin-bottom: .5rem; line-height: 1.5; }
+
+/* Recettes : mise à jour des produits */
+.btn-small { padding: .4rem .8rem; font-size: .85rem; }
+.refresh-box { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: .7rem .8rem; margin: 1rem 0; }
+.refresh-box .muted.small:last-child { flex-basis: 100%; }
+.progress { flex: 1 1 100%; height: 6px; background: #f1ebe4; border-radius: 3px; overflow: hidden; order: 2; }
+.progress span { display: block; height: 100%; background: var(--ember); transition: width .3s; }
+.small-spinner { width: 14px; height: 14px; border-width: 2px; }
+.ideas .item { border-left: 3px solid var(--ember); }

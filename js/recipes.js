@@ -26,11 +26,24 @@ export const INGREDIENTS = {
   tofu: { label: "Tofu nature", tags: ["en:plain-tofu", "en:tofu", "en:tofus"], name: /tofu/, exclude: /fume|grille|sesame|rosso|basilic|herbe|curry|olive|tomate|soyeux|dessert|marine/ },
   broth: { label: "Bouillon de légumes", tags: ["en:vegetable-broths", "en:vegetable-stock-cubes", "en:broths"], name: /bouillon/, exclude: /boeuf|poulet|volaille|poisson|crevette/ },
   salt: { label: "Sel non iodé", tags: ["en:sea-salts", "en:salts"], name: /\bsel\b/, exclude: /chips|iod|herbamare|aromat|diet|biscuit|poivre|cacahuete|amande|crackers?|caramel|beurre|graines/ },
+  almonds: { label: "Amandes nature", tags: ["en:almonds", "en:shelled-almonds"], name: /amande/, exclude: /sale|chocolat|caramel|miel|poudre|effile|puree|lait|boisson|pate|drage|biscuit|fume|tamari|melange/ },
+  darkChocolate: { label: "Chocolat noir 70 % minimum", tags: ["en:dark-chocolates-70", "en:extra-dark-chocolates", "en:dark-chocolates"], name: /noir|cacao|dark/, exclude: /lait|praline|caramel|orange|menthe|noisette|amande|fourre|biscuit|\bsel\b|piment|cookie|gateau|dessert|cuisine|patissier|riz souffle|quinoa/ },
+  riceCakes: { label: "Galettes de riz soufflé", tags: ["en:puffed-rice-cakes", "en:rice-cakes"], name: /galette|riz souffle/, exclude: /chocolat|caramel|yaourt|fromage|tomate|paprika|sarrasin|\bmais\b|quinoa|lentille|chia|pois/ },
+  redLentils: { label: "Lentilles corail", tags: ["en:red-lentils", "en:coral-lentils"], name: /corail|lentilles? rouges?|red lentil/, exclude: /cuisine|dahl|dhal|soupe|plat|pates|curry|salade|veloute|farine|chips|galette/ },
+  sandwichBread: { label: "Pain de mie nature", tags: ["en:white-sandwich-breads", "en:sandwich-breads", "en:sliced-breads"], name: /pain de mie/, exclude: /complet|cereale|seigle|brioch|graine|epeautre|\bson\b|nordique|multi|sarrasin|chocolat|campagne|lin\b/ },
 };
+
+export const MEALS = [
+  ["petitDej", "Petit-déjeuner"],
+  ["dejeuner", "Déjeuner"],
+  ["collation", "Collation"],
+  ["diner", "Dîner"],
+];
 
 export const RECIPES = [
   {
     id: "riz-poulet-courgettes", title: "Riz basmati, poulet et courgettes fondantes", time: 25, servings: 2,
+    meals: ["dejeuner", "diner"],
     flare: true, lowIodine: true,
     intro: "Un plat doux, pauvre en fibres, qui convient aussi au régime pauvre en iode avec un sel non iodé.",
     items: [
@@ -47,6 +60,7 @@ export const RECIPES = [
   },
   {
     id: "pates-saumon", title: "Pâtes au saumon et à l'huile d'olive", time: 20, servings: 2,
+    meals: ["dejeuner", "diner"],
     flare: true, lowIodine: false,
     intro: "Pâtes blanches bien cuites et poisson gras : riche en oméga-3 et facile à digérer.",
     items: [
@@ -61,6 +75,7 @@ export const RECIPES = [
   },
   {
     id: "maquereau-puree-carottes", title: "Maquereau et purée de carottes", time: 30, servings: 2,
+    meals: ["dejeuner", "diner"],
     flare: true, lowIodine: false,
     intro: "Carottes cuites et mixées, poisson gras : un classique des périodes difficiles, et du modèle méditerranéen.",
     items: [
@@ -75,6 +90,7 @@ export const RECIPES = [
   },
   {
     id: "yaourt-compote", title: "Yaourt nature et compote de pommes", time: 2, servings: 1,
+    meals: ["petitDej", "collation"],
     flare: true, lowIodine: false,
     intro: "Un dessert ou un goûter simple. En cas d'intolérance au lactose, choisissez un yaourt sans lactose.",
     items: [{ key: "yogurt", qty: "1" }, { key: "compote", qty: "100 g" }],
@@ -82,6 +98,7 @@ export const RECIPES = [
   },
   {
     id: "poulet-pommes-de-terre", title: "Poulet et pommes de terre au four", time: 45, servings: 2,
+    meals: ["dejeuner", "diner"],
     flare: true, lowIodine: true,
     intro: "Sans laitage, œuf ni poisson : adapté au régime pauvre en iode, et doux en poussée si les pommes de terre sont pelées.",
     items: [
@@ -96,6 +113,7 @@ export const RECIPES = [
   },
   {
     id: "soupe-potiron", title: "Velouté de potiron au gingembre", time: 35, servings: 4,
+    meals: ["diner"],
     flare: true, lowIodine: false,
     intro: "Mixé, il reste doux pour l'intestin ; le gingembre est l'un des aliments les plus anti-inflammatoires du DII.",
     items: [
@@ -110,6 +128,7 @@ export const RECIPES = [
   },
   {
     id: "porridge", title: "Porridge avoine, banane et noix", time: 10, servings: 1,
+    meals: ["petitDej"],
     flare: false, lowIodine: true,
     intro: "Fibres, magnésium et oméga-3 végétaux pour bien démarrer la journée (hors poussée).",
     items: [
@@ -123,6 +142,7 @@ export const RECIPES = [
   },
   {
     id: "salade-lentilles", title: "Salade de lentilles à l'huile de colza", time: 30, servings: 3,
+    meals: ["dejeuner"],
     flare: false, lowIodine: true,
     intro: "Légumineuses et oméga-3 de l'huile de colza : une base anti-inflammatoire économique.",
     items: [
@@ -137,6 +157,7 @@ export const RECIPES = [
   },
   {
     id: "houmous", title: "Houmous maison et crudités", time: 10, servings: 4,
+    meals: ["collation", "dejeuner"],
     flare: false, lowIodine: true,
     intro: "Bien plus simple que les houmous industriels, et sans additifs.",
     items: [
@@ -151,6 +172,7 @@ export const RECIPES = [
   },
   {
     id: "sardines-riz", title: "Sardines, riz et salade verte", time: 15, servings: 2,
+    meals: ["dejeuner", "diner"],
     flare: false, lowIodine: false,
     intro: "Le duo poisson gras et huile d'olive, au cœur du modèle méditerranéen conseillé dans la polyarthrite.",
     items: [
@@ -164,6 +186,7 @@ export const RECIPES = [
   },
   {
     id: "bowl-quinoa", title: "Bowl quinoa, pois chiches et légumes rôtis au curcuma", time: 35, servings: 2,
+    meals: ["dejeuner"],
     flare: false, lowIodine: true,
     intro: "Céréale complète, légumineuse, légumes et curcuma : presque tous les leviers anti-inflammatoires réunis.",
     items: [
@@ -178,6 +201,7 @@ export const RECIPES = [
   },
   {
     id: "tartine-avocat", title: "Tartine pain complet, avocat et graines de lin", time: 5, servings: 1,
+    meals: ["petitDej", "collation"],
     flare: false, lowIodine: true,
     intro: "Un petit-déjeuner salé riche en fibres et en bons acides gras.",
     items: [
@@ -188,6 +212,7 @@ export const RECIPES = [
   },
   {
     id: "tofu-riz-brocoli", title: "Tofu sauté, riz et brocoli", time: 25, servings: 2,
+    meals: ["dejeuner", "diner"],
     flare: false, lowIodine: true,
     intro: "Isoflavones du soja et légumes verts. Avec une thyroïde opérée, prenez ce plat à distance du Levothyrox.",
     items: [
@@ -202,6 +227,7 @@ export const RECIPES = [
   },
   {
     id: "omelette-epinards", title: "Omelette aux épinards", time: 15, servings: 2,
+    meals: ["diner", "dejeuner"],
     flare: false, lowIodine: false,
     intro: "Rapide, riche en magnésium et en vitamines.",
     items: [
@@ -210,6 +236,93 @@ export const RECIPES = [
     steps: [
       "Faites décongeler et revenir les épinards dans l'huile 5 minutes.",
       "Versez les œufs battus, laissez prendre à feu doux.",
+    ],
+  },
+  {
+    id: "muesli-maison", title: "Muesli maison : avoine, noix, lin et fruits rouges", time: 5, servings: 1,
+    meals: ["petitDej"],
+    flare: false, lowIodine: false,
+    intro: "Fibres, oméga-3 végétaux (noix, lin) et anthocyanes des fruits rouges, sans sucre ajouté.",
+    items: [
+      { key: "oats", qty: "50 g" }, { key: "walnuts", qty: "15 g" }, { key: "flax", qty: "1 c. à soupe, moulues" },
+      { key: "yogurt", qty: "1 pot" }, { fresh: "Myrtilles ou framboises", qty: "1 poignée", note: "surgelées, c'est très bien" },
+    ],
+    steps: [
+      "Mélangez les flocons, les noix concassées et les graines de lin moulues.",
+      "Ajoutez le yaourt et les fruits rouges. Laissez reposer 5 minutes si vous aimez les flocons plus tendres.",
+    ],
+  },
+  {
+    id: "oeufs-brouilles", title: "Œufs brouillés, pain de mie grillé et compote", time: 10, servings: 1,
+    meals: ["petitDej", "diner"],
+    flare: true, lowIodine: false,
+    intro: "Un petit-déjeuner salé, doux et pauvre en fibres, qui tient bien au corps pendant une poussée.",
+    items: [
+      { key: "eggs", qty: "2" }, { key: "sandwichBread", qty: "2 tranches" }, { key: "oliveOil", qty: "1 c. à café" },
+      { key: "compote", qty: "1 pot" },
+    ],
+    steps: [
+      "Battez les œufs avec une pincée de sel.",
+      "Faites-les cuire à feu doux dans l'huile en remuant sans cesse, retirez-les encore crémeux.",
+      "Servez avec le pain grillé, et la compote en dessert.",
+    ],
+  },
+  {
+    id: "noix-chocolat", title: "Noix, carré de chocolat noir et pomme", time: 2, servings: 1,
+    meals: ["collation"],
+    flare: false, lowIodine: true,
+    intro: "La collation anti-fringale : oméga-3 des noix, flavanols du cacao, fibres de la pomme.",
+    items: [
+      { key: "walnuts", qty: "6 cerneaux" }, { key: "darkChocolate", qty: "2 carrés", note: "" },
+      { fresh: "Pomme", qty: "1" },
+    ],
+    steps: ["Croquez la pomme avec sa peau, les noix et le chocolat. Pour le régime pauvre en iode, choisissez un chocolat sans lait."],
+  },
+  {
+    id: "galettes-compote", title: "Galettes de riz et compote de pommes", time: 2, servings: 1,
+    meals: ["collation"],
+    flare: true, lowIodine: true,
+    intro: "Une collation très digeste, adaptée aux jours de poussée et au régime pauvre en iode.",
+    items: [{ key: "riceCakes", qty: "2 galettes" }, { key: "compote", qty: "1 pot" }],
+    steps: ["Tartinez les galettes de compote, ou mangez-les à côté."],
+  },
+  {
+    id: "amandes-the", title: "Amandes et thé vert", time: 5, servings: 1,
+    meals: ["collation"],
+    flare: false, lowIodine: true,
+    intro: "Magnésium et vitamine E des amandes, catéchines du thé vert.",
+    items: [{ key: "almonds", qty: "1 poignée (20 g)" }, { fresh: "Thé vert", qty: "1 tasse", note: "à quatre heures du Levothyrox si vous en prenez" }],
+    steps: ["Faites infuser le thé 2 à 3 minutes dans une eau à 80 °C, servez avec les amandes."],
+  },
+  {
+    id: "dahl-corail", title: "Dahl de lentilles corail au curcuma", time: 30, servings: 3,
+    meals: ["dejeuner", "diner"],
+    flare: false, lowIodine: true,
+    intro: "Curcuma, gingembre et légumineuses : le plat le plus anti-inflammatoire de la liste selon le DII.",
+    items: [
+      { key: "redLentils", qty: "200 g" }, { key: "basmati", qty: "150 g" }, { key: "oliveOil", qty: "1 c. à soupe" },
+      { key: "broth", qty: "1 cube" },
+      { fresh: "Oignon, carotte", qty: "1 de chaque" }, { fresh: "Curcuma, gingembre, poivre", qty: "1 c. à café de curcuma" },
+    ],
+    steps: [
+      "Faites revenir l'oignon et la carotte émincés dans l'huile avec le curcuma, le gingembre et le poivre.",
+      "Ajoutez les lentilles rincées, 70 cl d'eau et le bouillon. Laissez cuire 20 minutes en remuant.",
+      "Pendant ce temps, faites cuire le riz. Servez le dahl sur le riz.",
+    ],
+  },
+  {
+    id: "cabillaud-papillote", title: "Cabillaud en papillote, riz et carottes", time: 25, servings: 2,
+    meals: ["diner", "dejeuner"],
+    flare: true, lowIodine: false,
+    intro: "Poisson maigre et légumes bien cuits : un dîner léger et digeste.",
+    items: [
+      { key: "basmati", qty: "120 g" }, { key: "oliveOil", qty: "1 c. à soupe" }, { key: "salt", qty: "1 pincée" },
+      { fresh: "Dos de cabillaud", qty: "2" }, { fresh: "Carottes", qty: "3", note: "pelées" },
+    ],
+    steps: [
+      "Coupez les carottes en fines rondelles et faites-les cuire 10 minutes à la vapeur.",
+      "Déposez chaque dos de cabillaud sur du papier cuisson avec les carottes et un filet d'huile, fermez.",
+      "Enfournez 12 minutes à 200 °C. Servez avec le riz.",
     ],
   },
 ];

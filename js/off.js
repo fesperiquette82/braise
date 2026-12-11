@@ -77,11 +77,11 @@ export function mostSpecificCategory(p) {
 }
 
 /** Produits de la même catégorie, vendus en France, les plus scannés. */
-export async function searchCategory(category, { pageSize = 40 } = {}) {
+export async function searchCategory(category, { pageSize = 40, useCache = true } = {}) {
   const cache = readCache();
   const key = "s:" + category;
   const hit = cache[key];
-  if (hit && Date.now() - hit.t < 864e5) return hit.v;
+  if (useCache && hit && Date.now() - hit.t < 864e5) return hit.v;
   const params = new URLSearchParams({
     categories_tags: category,
     countries_tags: "en:france",
@@ -92,7 +92,6 @@ export async function searchCategory(category, { pageSize = 40 } = {}) {
   });
   const data = await getJson(`${OFF_BASE}/api/v2/search?${params}`);
   const products = (data && data.products) || [];
-  cache[key] = { t: Date.now(), v: products };
-  writeCache(cache);
+  if (useCache) { cache[key] = { t: Date.now(), v: products }; writeCache(cache); }
   return products;
 }

@@ -7,7 +7,8 @@ import {
   ADDITIVES_CAP, INGREDIENTS_PRO_CAP, INGREDIENTS_ANTI_CAP,
 } from "./rules.js";
 import { DII, EDIP } from "./reference.js";
-import { RECIPES, INGREDIENTS } from "./recipes.js";
+import { RECIPES, INGREDIENTS, MEALS } from "./recipes.js";
+import { usableProducts, pickProducts } from "./pick.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -512,8 +513,23 @@ function renderAbout() {
 
 let recipeData = null;
 let recipeFilter = "profile";
+let recipeMeal = null;
+let ideaSeed = Math.floor(Date.now() / 864e5); // les idées changent chaque jour, et à la demande
+let refreshJob = null;
 const CHOICES_KEY = "braise.recipeChoices.v1";
-const readChoices = () => { try { return JSON.parse(localStorage.getItem(CHOICES_KEY)) || {}; } catch { return {}; } };
+const LIVE_KEY = "braise.recipeLive.v1";
+const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const readChoices = () => readJson(CHOICES_KEY);
+const readLive = () => readJson(LIVE_KEY);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const mealLabel = (id) => (MEALS.find(([m]) => m === id) || [, "Tous les repas"])[1];
+
+function mealForHour(h = new Date().getHours()) {
+  if (h >= 5 && h < 10) return "petitDej";
+  if (h >= 10 && h < 15) return "dejeuner";
+  if (h >= 15 && h < 18) return "collation";
+  return "diner";
+}
 
 async function loadRecipeData() {
   if (recipeData) return recipeData;
@@ -523,11 +539,12 @@ async function loadRecipeData() {
   return recipeData;
 }
 
-/** Produits candidats d'un ingrédient, classés selon le profil actuel. */
+/** Produits candidats d'un ingrédient (présélection + mises à jour en direct), classés selon le profil. */
 function candidates(key) {
-  const ing = recipeData?.ingredients?.[key];
-  if (!ing) return [];
-  return ing.products
+  const byCode = new Map();
+  for (const p of recipeData?.ingredients?.[key]?.products || []) byCode.set(p.code, p);
+  for (const p of readLive()[key]?.products || []) byCode.set(p.code, p);
+  return [...byCode.values()]
     .map((p) => { const r = scoreProduct(p, profile); return { p, score: r.score, factors: r.factors }; })
     .filter((c) => typeof c.score === "number")
     .sort((a, b) => b.score - a.score);
@@ -537,6 +554,96 @@ function selectedFor(key) {
   const list = candidates(key);
   const code = readChoices()[key];
   return list.find((c) => c.p.code === code) || list[0] || null;
+}
+
+/** Date de la mise à jour la plus ancienne parmi ces ingrédients. */
+function productsDate(keys) {
+  const live = readLive();
+  const base = recipeData ? Date.parse(recipeData.generatedAt) : Date.now();
+  const t = Math.min(...keys.map((k) => live[k]?.at || base));
+  return new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+}
+
+const recipeKeys = (recipes) => [...new Set(recipes.flatMap((r) => r.items.filter((i) => i.key).map((i) => i.key)))];
+const durationLabel = (n) => { const s = n * 8; return s < 60 ? "moins d'une minute" : `environ ${Math.ceil(s / 60)} min`; };
+
+/** Interroge Open Food Facts pour ces ingrédients, en respectant sa limite de 10 recherches par minute. */
+async function refreshProducts(keys) {
+  if (refreshJob) return;
+  const job = refreshJob = { total: keys.length, done: 0, current: "", cancelled: false, updated: 0, failed: [] };
+  rerenderRecipeViews();
+  let first = true;
+  outer: for (const key of keys) {
+    const ing = INGREDIENTS[key];
+    job.current = ing.label;
+    updateRefreshStatus();
+    let usable = [];
+    for (const tag of ing.tags) {
+      if (!first) await sleep(6500);
+      first = false;
+      if (job.cancelled) break outer;
+      let products = null;
+      for (let attempt = 0; attempt < 3 && !products; attempt++) {
+        try { products = await searchCategory(tag, { pageSize: 60, useCache: false }); }
+        catch (e) {
+          if (e instanceof OffError && e.kind === "network") { job.offline = true; break outer; }
+          job.current = `${ing.label} (Open Food Facts est chargé, nouvel essai…)`;
+          updateRefreshStatus();
+          await sleep(20000);
+          if (job.cancelled) break outer;
+        }
+      }
+      if (!products) break;
+      usable = usableProducts(ing, products);
+      if (usable.length >= 3) break;
+    }
+    if (usable.length) {
+      const live = readLive();
+      live[key] = { at: Date.now(), products: pickProducts(usable, profile) };
+      try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); job.updated++; } catch { job.failed.push(ing.label); }
+    } else job.failed.push(ing.label);
+    job.done++;
+    updateRefreshStatus();
+  }
+  refreshJob = null;
+  if (job.offline) toast("Pas de connexion à Open Food Facts : mise à jour interrompue.");
+  else toast(`${job.updated} ingrédient${job.updated > 1 ? "s" : ""} mis à jour${job.failed.length ? ` · sans résultat : ${job.failed.join(", ")}` : ""}`);
+  rerenderRecipeViews();
+}
+
+function refreshBox(keys, scope) {
+  if (refreshJob) return `<div class="refresh-box">${refreshStatusHtml()}</div>`;
+  return `<div class="refresh-box">
+    <span class="muted small">Produits à jour du ${productsDate(keys)}</span>
+    <button class="btn btn-small btn-refresh" data-keys="${keys.join(",")}">↻ Mettre à jour ${scope}</button>
+    <span class="muted small">${keys.length} ingrédient${keys.length > 1 ? "s" : ""}, ${durationLabel(keys.length)} (Open Food Facts limite le nombre de recherches).</span>
+  </div>`;
+}
+
+function refreshStatusHtml() {
+  const j = refreshJob;
+  const pct = Math.round((j.done / j.total) * 100);
+  return `<span class="small"><span class="spinner small-spinner"></span> Mise à jour des produits : ${j.done}/${j.total}${j.current ? ` · ${esc(j.current)}` : ""}</span>
+    <span class="progress"><span style="width:${pct}%"></span></span>
+    <button class="btn btn-small btn-refresh-stop">Arrêter</button>`;
+}
+
+function updateRefreshStatus() {
+  if (!refreshJob) return;
+  document.querySelectorAll(".refresh-box").forEach((el) => { el.innerHTML = refreshStatusHtml(); bindRefresh(el); });
+}
+
+function bindRefresh(root) {
+  const go = $(".btn-refresh", root);
+  if (go) go.onclick = () => refreshProducts(go.dataset.keys.split(","));
+  const stop = $(".btn-refresh-stop", root);
+  if (stop) stop.onclick = () => { if (refreshJob) { refreshJob.cancelled = true; stop.disabled = true; stop.textContent = "Arrêt…"; } };
+}
+
+function rerenderRecipeViews() {
+  const h = location.hash;
+  if (h === "#/recettes") renderRecipes();
+  else if (h.startsWith("#/r/")) renderRecipe(decodeURIComponent(h.slice(4)));
 }
 
 function recipeCompat(r) {
@@ -556,39 +663,70 @@ const badges = (r) => [
   r.lowIodine ? `<span class="tag info">Pauvre en iode</span>` : "",
 ].join(" ");
 
+/** Nombre pseudo-aléatoire stable pour une recette et un tirage donnés. */
+function seeded(id, seed) {
+  let h = 2166136261 ^ seed;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+const recipeItem = ({ r, score, issues }, showMeals) => `
+  <li class="item recipe-item">
+    <a href="#/r/${r.id}" class="item-link">
+      <span class="item-main">
+        <span class="item-name">${esc(r.title)}</span>
+        <span class="item-sub">${r.time} min · ${r.servings} pers.${showMeals ? " · " + r.meals.map(mealLabel).join(", ") : ""}${issues.length ? " · ⚠ peu adaptée à votre profil" : ""}</span>
+        <span class="recipe-badges">${badges(r)}</span>
+      </span>
+    </a>
+    ${pill(score)}
+  </li>`;
+
 async function renderRecipes() {
   const v = views.recipes;
-  v.innerHTML = `<h1>Recettes</h1><p><span class="spinner"></span> Chargement…</p>`;
+  if (!recipeData) v.innerHTML = `<h1>Recettes</h1><p><span class="spinner"></span> Chargement…</p>`;
   try { await loadRecipeData(); } catch {
     v.innerHTML = `<h1>Recettes</h1><div class="note">Impossible de charger les recettes. Vérifiez votre connexion.</div>`;
     return;
   }
-  const list = RECIPES
+  if (!recipeMeal) recipeMeal = mealForHour();
+  const inMeal = RECIPES.filter((r) => recipeMeal === "all" || r.meals.includes(recipeMeal));
+  const list = inMeal
     .map((r) => ({ r, score: recipeScore(r), issues: recipeCompat(r) }))
-    .filter((x) => recipeFilter === "all" || x.issues.length === 0)
-    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  const hidden = RECIPES.length - list.length;
+    .filter((x) => recipeFilter === "all" || x.issues.length === 0);
+  const hidden = inMeal.length - list.length;
+  const ideas = [...list]
+    .sort((a, b) => ((b.score ?? 50) / 100 + seeded(b.r.id, ideaSeed)) - ((a.score ?? 50) / 100 + seeded(a.r.id, ideaSeed)))
+    .slice(0, 3);
+  const rest = list.filter((x) => !ideas.includes(x)).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const showMeals = recipeMeal === "all";
+  const forMeal = recipeMeal === "all" ? "" : ` pour le ${mealLabel(recipeMeal).toLowerCase()}`;
+
   v.innerHTML = `
     <h1>Recettes</h1>
     <p class="muted small">Chaque ingrédient emballé est un vrai produit, avec son code-barres, choisi parmi les mieux notés pour votre profil (<a href="#/profil">${esc(profileSummary(profile))}</a>).</p>
-    <div class="chips" role="group" aria-label="Filtrer les recettes">
-      <button class="chip" data-f="profile" aria-pressed="${recipeFilter === "profile"}">Adaptées à mon profil</button>
-      <button class="chip" data-f="all" aria-pressed="${recipeFilter === "all"}">Toutes (${RECIPES.length})</button>
+    <div class="chips" role="group" aria-label="Type de repas">
+      ${[...MEALS, ["all", "Tous"]].map(([id, l]) => `<button class="chip" data-meal="${id}" aria-pressed="${recipeMeal === id}">${l}</button>`).join("")}
     </div>
-    <ul class="items">${list.map(({ r, score, issues }) => `
-      <li class="item recipe-item">
-        <a href="#/r/${r.id}" class="item-link">
-          <span class="item-main">
-            <span class="item-name">${esc(r.title)}</span>
-            <span class="item-sub">${r.time} min · ${r.servings} pers. ${issues.length ? "· ⚠ peu adaptée à votre profil" : ""}</span>
-            <span class="recipe-badges">${badges(r)}</span>
-          </span>
-        </a>
-        ${pill(score)}
-      </li>`).join("")}</ul>
+    <div class="chips" role="group" aria-label="Filtrer selon le profil">
+      <button class="chip" data-f="profile" aria-pressed="${recipeFilter === "profile"}">Adaptées à mon profil</button>
+      <button class="chip" data-f="all" aria-pressed="${recipeFilter === "all"}">Toutes (${inMeal.length})</button>
+    </div>
+    ${list.length ? `
+      <div class="section-head"><h2>Idées${forMeal}</h2>
+        ${list.length > 3 ? `<button class="btn btn-small" id="btn-ideas">↻ Autres idées</button>` : ""}</div>
+      <ul class="items ideas">${ideas.map((x) => recipeItem(x, showMeals)).join("")}</ul>
+      ${rest.length ? `<h2>Les autres recettes${forMeal}</h2><ul class="items">${rest.map((x) => recipeItem(x, showMeals)).join("")}</ul>` : ""}`
+    : `<div class="note">Aucune recette${forMeal} ne convient à votre profil pour l'instant. Affichez « Toutes » pour les voir quand même.</div>`}
     ${hidden ? `<p class="muted small">${hidden} recette${hidden > 1 ? "s" : ""} masquée${hidden > 1 ? "s" : ""} car peu adaptée${hidden > 1 ? "s" : ""} à votre profil.</p>` : ""}
-    <p class="muted small">Produits présélectionnés dans Open Food Facts le ${new Date(recipeData.generatedAt).toLocaleDateString("fr-FR")}. Le score d'une recette est la moyenne de ses produits emballés.</p>`;
-  v.querySelectorAll(".chip").forEach((c) => { c.onclick = () => { recipeFilter = c.dataset.f; renderRecipes(); }; });
+    ${refreshBox(recipeKeys(inMeal), "les produits de ces recettes")}
+    <p class="muted small">Le score d'une recette est la moyenne de ses produits emballés. La mise à jour cherche les produits les plus vendus en France dans Open Food Facts et garde les mieux notés pour votre profil.</p>`;
+
+  v.querySelectorAll(".chip[data-meal]").forEach((c) => { c.onclick = () => { recipeMeal = c.dataset.meal; renderRecipes(); }; });
+  v.querySelectorAll(".chip[data-f]").forEach((c) => { c.onclick = () => { recipeFilter = c.dataset.f; renderRecipes(); }; });
+  const more = $("#btn-ideas", v);
+  if (more) more.onclick = () => { ideaSeed++; renderRecipes(); };
+  bindRefresh(v);
 }
 
 async function renderRecipe(id) {
@@ -606,7 +744,7 @@ async function renderRecipe(id) {
   v.innerHTML = `
     <a href="#/recettes" class="back">← Recettes</a>
     <h1>${esc(r.title)}</h1>
-    <p class="muted small">${r.time} min · ${r.servings} personne${r.servings > 1 ? "s" : ""} ${badges(r)}</p>
+    <p class="muted small">${r.meals.map(mealLabel).join(", ")} · ${r.time} min · ${r.servings} personne${r.servings > 1 ? "s" : ""} ${badges(r)}</p>
     <div class="score-card">
       ${gauge(score)}
       <div>
@@ -623,7 +761,7 @@ async function renderRecipe(id) {
         const { sel, all } = packaged.find((x) => x.i === i);
         const label = INGREDIENTS[i.key]?.label || i.key;
         if (!sel) return `<li class="ing"><div><strong>${esc(label)}</strong> <span class="muted">· ${esc(i.qty)}</span>
-          <div class="muted small">Aucun produit trouvé dans Open Food Facts.</div></div></li>`;
+          <div class="muted small">Aucun produit trouvé pour l'instant : essayez « Mettre à jour ».</div></div></li>`;
         return `<li class="ing">
           ${sel.p.image ? `<img class="item-thumb" src="${esc(sel.p.image)}" alt="" loading="lazy">` : `<span class="item-thumb"></span>`}
           <div class="ing-main">
@@ -638,7 +776,8 @@ async function renderRecipe(id) {
         </li>`;
       }).join("")}
     </ul>
-    <div class="actions"><button class="btn btn-primary" id="btn-recipe-basket" ${packaged.some((x) => x.sel) ? "" : "disabled"}>Ajouter les ${packaged.filter((x) => x.sel).length} produits au panier</button></div>
+    <div class="actions"><button class="btn btn-primary" id="btn-recipe-basket" ${packaged.some((x) => x.sel) ? "" : "disabled"}>${(() => { const n = packaged.filter((x) => x.sel).length; return n === 1 ? "Ajouter le produit au panier" : `Ajouter les ${n} produits au panier`; })()}</button></div>
+    ${packaged.length ? refreshBox(packaged.map((x) => x.i.key), "les produits") : ""}
     <h2>Préparation</h2>
     <ol class="steps">${r.steps.map((st) => `<li>${esc(st)}</li>`).join("")}</ol>
     <p class="muted small">Les produits proposés sont les mieux notés pour votre profil parmi les plus vendus en France ; vous pouvez en choisir un autre dans la liste. Recette indicative, pas un avis médical.</p>`;
@@ -651,6 +790,7 @@ async function renderRecipe(id) {
       renderRecipe(id);
     };
   });
+  bindRefresh(v);
   $("#btn-recipe-basket", v).onclick = () => {
     let n = 0;
     for (const { sel } of packaged) {

@@ -52,6 +52,12 @@ await page.route("https://world.openfoodfacts.org/**", (route) => {
       categories_tags: ["en:spreads", "en:cocoa-and-hazelnuts-spreads"], nova_group: 1, additives_tags: [],
       ingredients_text_fr: "Noisettes.", nutriments: { "energy-kcal_100g": 640, "fat_100g": 60, "saturated-fat_100g": 4.5, "sugars_100g": 4, "fiber_100g": 9, "salt_100g": 0 },
     });
+    // Galettes de riz « fraîchement » trouvées, pour tester la mise à jour en direct des recettes
+    if (cat === "en:puffed-rice-cakes") for (let i = 1; i <= 3; i++) products.push({
+      code: `399900000000${i}`, product_name: `Galettes de riz soufflé test ${i}`, brands: "Marque test",
+      categories_tags: ["en:rice-cakes", "en:puffed-rice-cakes"], nova_group: 3, additives_tags: [],
+      ingredients_text_fr: "Riz complet 99 %, sel.", nutriments: { "energy-kcal_100g": 380, "fat_100g": 3, "saturated-fat_100g": 0.6, "sugars_100g": 0.5, "fiber_100g": 4, "salt_100g": 0.2 + i / 10 },
+    });
     return route.fulfill({ json: { products }, headers: { "Access-Control-Allow-Origin": "*" } });
   }
   return route.fulfill({ status: 404 });
@@ -139,8 +145,15 @@ assert.doesNotMatch(await page.textContent("#profile-chip"), /poussée/);
 // Recettes (données réelles présélectionnées)
 await page.goto(base + "#/recettes");
 await page.waitForSelector("#view-recipes .recipe-item");
-await shot("8-recettes");
+await page.click('#view-recipes .chip[data-meal="petitDej"]');
+assert.match(await page.textContent("#view-recipes"), /Porridge/);
+assert.doesNotMatch(await page.textContent("#view-recipes"), /Dahl/);
+await page.click('#view-recipes .chip[data-meal="collation"]');
 await page.click('#view-recipes .chip[data-f="all"]');
+const ideasBefore = await page.textContent("#view-recipes .ideas");
+for (let i = 0; i < 5 && (await page.textContent("#view-recipes .ideas")) === ideasBefore; i++) await page.click("#btn-ideas");
+assert.notEqual(await page.textContent("#view-recipes .ideas"), ideasBefore);
+await shot("8-recettes");
 await page.goto(base + "#/r/riz-poulet-courgettes");
 await page.waitForSelector("#view-recipe .ing .barcode");
 assert.match(await page.textContent("#view-recipe"), /Code-barres \d{8,}/);
@@ -148,6 +161,15 @@ await shot("9-recette");
 const before = Number(await page.textContent("#basket-badge") || 0);
 await page.click("#btn-recipe-basket");
 assert.ok(Number(await page.textContent("#basket-badge")) > before);
+
+// Mise à jour en direct des produits d'une recette
+await page.goto(base + "#/r/galettes-compote");
+await page.waitForSelector("#view-recipe .btn-refresh");
+await page.click("#view-recipe .btn-refresh");
+await page.waitForSelector("#view-recipe .btn-refresh-stop");
+await shot("10-mise-a-jour");
+await page.waitForSelector("#view-recipe .btn-refresh", { timeout: 90000 });
+assert.match(await page.innerHTML("#view-recipe"), /399900000000\d/);
 
 // Historique
 await page.goto(base + "#/scan");
