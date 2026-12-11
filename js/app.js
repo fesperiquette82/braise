@@ -949,7 +949,7 @@ async function sendCook(text) {
     if (r.refused) {
       msg.html = `<p>${PROVIDER_LABELS[r.provider]} n'a pas pu répondre à cette demande. Reformulez-la en parlant de vos ingrédients.</p>${by}`;
     } else {
-      cook.turns = [...turns, { role: "assistant", text: acc, claude: r.claude }];
+      cook.turns = [...turns, { role: "assistant", text: acc, raw: r.raw }];
       msg.html = md(acc) + (r.truncated ? `<p class="muted small">Réponse coupée car trop longue.</p>` : "") + checksHtml(acc) + by;
     }
   } catch (e) {

@@ -276,7 +276,7 @@ assert.equal(claudeBody.fallbacks, "default");
 const sys = typeof claudeBody.system === "string" ? claudeBody.system : JSON.stringify(claudeBody.system);
 assert.match(sys, /Régime pauvre en iode en cours/);
 assert.match(sys, /Gingembre/);
-assert.equal(claudeBody.messages.at(-1).content, "Et une soupe avec mes carottes ?");
+assert.equal(claudeBody.messages.at(-1).content.at(-1).text, "Et une soupe avec mes carottes ?");
 await shot("13-cuisiner-claude");
 
 // Gemini disponible : il répond, et reçoit la réponse précédente de Claude dans l'historique

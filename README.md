@@ -45,6 +45,6 @@ La caméra exige HTTPS (ou localhost).
 | `js/store.js` | panier et historique (localStorage) |
 | `js/chef.js` | « Cuisiner avec ce que j'ai » : moteur local, consignes pour Claude, contrôle des recettes générées |
 | `js/pantry.js` | placard, import et export Markdown (Obsidian) |
-| `js/ai.js` | choix du fournisseur d'IA (Auto : Gemini gratuit puis Claude ; Gemini seul ; Claude seul), clés de l'utilisateur |
+| `js/ai.js` | branchement du routeur commun [ia-routeur](https://github.com/fesperiquette82/ia-routeur) (`vendor/ia-routeur.mjs`) : clés et mode gardés sur le téléphone |
 | `vendor/anthropic-sdk.mjs`, `vendor/google-genai.mjs` | SDK officiels Anthropic et Google en un fichier chacun (`sh tools/build-ai-sdks.sh`) |
 | `sw.js`, `manifest.webmanifest` | mode hors ligne et installation |
