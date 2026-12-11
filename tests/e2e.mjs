@@ -162,6 +162,18 @@ const before = Number(await page.textContent("#basket-badge") || 0);
 await page.click("#btn-recipe-basket");
 assert.ok(Number(await page.textContent("#basket-badge")) > before);
 
+// Associations d'aliments
+await page.goto(base + "#/r/bowl-quinoa");
+await page.waitForSelector("#view-recipe .syn");
+const syn = await page.textContent("#view-recipe .syns");
+assert.match(syn, /Curcuma \+ poivre noir/);
+assert.match(syn, /À ajouter/);
+await shot("11-associations");
+await page.goto(base + "#/liste");
+await page.fill("#list-q", "pipérine");
+assert.match(await page.textContent("#view-list"), /Curcuma \+ poivre noir/);
+await page.fill("#list-q", "");
+
 // Mise à jour en direct des produits d'une recette
 await page.goto(base + "#/r/galettes-compote");
 await page.waitForSelector("#view-recipe .btn-refresh");

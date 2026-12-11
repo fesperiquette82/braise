@@ -246,3 +246,19 @@ input[type="search"], #manual-code {
 .progress span { display: block; height: 100%; background: var(--ember); transition: width .3s; }
 .small-spinner { width: 14px; height: 14px; border-width: 2px; }
 .ideas .item { border-left: 3px solid var(--ember); }
+
+/* Associations d'aliments */
+.syns { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6rem; }
+.syn { background: var(--surface); border-radius: 14px; padding: .75rem .85rem; box-shadow: var(--shadow); border-left: 4px solid var(--low); }
+.syn p { margin: .3rem 0; font-size: .9rem; }
+.syn-suggest { border-left-color: #e0a100; background: #fffaf0; }
+.syn-conflict { border-left-color: var(--very-high); }
+.syn-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .25rem; }
+.syn-kind { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-2); }
+.syn-add { font-weight: 600; color: #8a5a00; }
+.syn-caution { color: var(--very-high); }
+.tag.evidence { font-size: .7rem; }
+.ev-strong { background: #e3f4e0; color: #2b6a22; }
+.ev-mid { background: #fff1d6; color: #8a5a00; }
+.ev-low { background: #eee8e2; color: #6b5f55; }
+.tag.syn-tag { background: #fff1d6; color: #8a5a00; }

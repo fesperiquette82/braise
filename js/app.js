@@ -1,4 +1,4 @@
-import { scoreProduct, scoreBasket, gradeFor } from "./scoring.js";
+import { scoreProduct, scoreBasket, gradeFor, normalizeText } from "./scoring.js";
 import { fetchProduct, searchCategory, mostSpecificCategory, productName, cleanBarcode, OffError, OFF_BASE } from "./off.js";
 import { basket, history, snapshot, profileStore } from "./store.js";
 import { PROFILES, PROFILE_SOURCES, normalizeProfile, profileSummary, isGeneral } from "./profiles.js";
@@ -9,6 +9,7 @@ import {
 import { DII, EDIP } from "./reference.js";
 import { RECIPES, INGREDIENTS, MEALS } from "./recipes.js";
 import { usableProducts, pickProducts } from "./pick.js";
+import { SYNERGIES, CONFLICTS, SYNERGY_SOURCES, EVIDENCE_LABELS, analyzeSynergies } from "./synergies.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -44,7 +45,7 @@ function rescore(item) {
 }
 
 function allSources(id) {
-  return SOURCES[id] || PROFILE_SOURCES[id];
+  return SOURCES[id] || PROFILE_SOURCES[id] || SYNERGY_SOURCES[id];
 }
 
 // ---------- Petits composants ----------
@@ -406,6 +407,8 @@ function renderList() {
   const dii = DII.filter((d) => want(d.value > 0 ? "pro" : "anti") && match(d.name, d.foods));
   const diiAnti = dii.filter((d) => d.value < 0).sort((a, b) => a.value - b.value);
   const diiPro = dii.filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
+  const syns = want("anti") ? SYNERGIES.filter((x) => match(x.title, x.why, x.tip)) : [];
+  const confs = listFilter === "all" ? CONFLICTS.filter((x) => match(x.title, x.why, x.tip)) : [];
   const edipPro = want("pro") ? EDIP.pro.filter((x) => match(x)) : [];
   const edipAnti = want("anti") ? EDIP.anti.filter((x) => match(x)) : [];
   const maxAbs = Math.max(...DII.map((d) => Math.abs(d.value)));
@@ -434,6 +437,10 @@ function renderList() {
       ${diiPro.length ? `<h3 style="color:var(--very-high)">Pro-inflammatoires, du plus au moins marqué</h3>${diiRows(diiPro, "pro")}` : ""}
       <p class="muted small">Valeurs recopiées de l'article ; à vérifier dans son tableau avant tout usage sérieux. Les aliments cités sont des exemples de sources, pas des recommandations adaptées à votre profil.</p>${sourceLink("dii")}` : ""}
 
+    ${syns.length || confs.length ? `<h2>Associations d'aliments</h2>
+      <p class="muted small">Certains aliments se renforcent quand on les mange ensemble ; d'autres se gênent. Les recettes les signalent automatiquement.</p>
+      <ul class="syns">${syns.map((x) => synergyCard({ ...x, missing: [] }, "ref")).join("")}${confs.map((c) => synergyCard(c, "conflict")).join("")}</ul>` : ""}
+
     ${additives.length ? `<h2>Additifs à surveiller</h2><ul class="ref">${additives.map((r) =>
       refItem(`${r.name} — ${r.codes.map((c) => c.toUpperCase()).join(", ")}`, "pro", r.why, r.source)).join("")}</ul>` : ""}
 
@@ -450,7 +457,7 @@ function renderList() {
 
 
 
-    ${!additives.length && !ingredients.length && !nutrients.length && !dii.length && !edipPro.length && !edipAnti.length
+    ${!syns.length && !confs.length && !additives.length && !ingredients.length && !nutrients.length && !dii.length && !edipPro.length && !edipAnti.length
       ? `<p class="muted">Aucun résultat pour « ${esc(listQuery)} ».</p>` : ""}`;
 
   const input = $("#list-q", v);
@@ -658,10 +665,34 @@ function recipeScore(r) {
   return scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
 }
 
-const badges = (r) => [
-  r.flare ? `<span class="tag anti">Compatible poussée</span>` : "",
-  r.lowIodine ? `<span class="tag info">Pauvre en iode</span>` : "",
-].join(" ");
+const badges = (r) => {
+  const n = recipeSynergies(r).present.filter((s) => s.partners.length).length;
+  return [
+    r.flare ? `<span class="tag anti">Compatible poussée</span>` : "",
+    r.lowIodine ? `<span class="tag info">Pauvre en iode</span>` : "",
+    n ? `<span class="tag syn-tag">✨ ${n} association${n > 1 ? "s" : ""}</span>` : "",
+  ].join(" ");
+};
+
+/** Texte d'une recette, pour y repérer les associations d'aliments. */
+const recipeText = (r) => normalizeText([r.title, r.intro,
+  ...r.items.map((i) => (i.key ? INGREDIENTS[i.key]?.label : `${i.fresh} ${i.note || ""}`)), ...r.steps].join(" "));
+const recipeSynergies = (r) => analyzeSynergies(recipeText(r), profile);
+const evidenceTag = (e) => `<span class="tag evidence ev-${e === "solide" ? "strong" : e === "modérée" ? "mid" : "low"}">${esc(EVIDENCE_LABELS[e])}</span>`;
+
+function synergyCard(s, kind) {
+  const head = kind === "suggest" ? "💡 À ajouter" : kind === "conflict" ? "⚠ À espacer"
+    : s.partners?.length === 0 ? "👩‍🍳 Astuce" : kind === "ref" ? "✨ Association" : "✓ Déjà dans la recette";
+  return `<li class="syn syn-${kind}">
+    <div class="syn-head"><span class="syn-kind">${head}</span>${evidenceTag(s.evidence)}</div>
+    <strong>${esc(s.title)}</strong>
+    ${kind === "suggest" ? `<p class="syn-add">Ajoutez ${s.missing.map((m) => esc(m.label)).join(" et ")}.</p>` : ""}
+    <p>${esc(s.why)}</p>
+    <p class="muted small">${esc(s.tip)}</p>
+    ${(s.cautions || []).map((c) => `<p class="small syn-caution">${esc(c)}</p>`).join("")}
+    ${sourceLink(s.source)}
+  </li>`;
+}
 
 /** Nombre pseudo-aléatoire stable pour une recette et un tirage donnés. */
 function seeded(id, seed) {
@@ -778,6 +809,12 @@ async function renderRecipe(id) {
     </ul>
     <div class="actions"><button class="btn btn-primary" id="btn-recipe-basket" ${packaged.some((x) => x.sel) ? "" : "disabled"}>${(() => { const n = packaged.filter((x) => x.sel).length; return n === 1 ? "Ajouter le produit au panier" : `Ajouter les ${n} produits au panier`; })()}</button></div>
     ${packaged.length ? refreshBox(packaged.map((x) => x.i.key), "les produits") : ""}
+    ${(() => {
+      const a = recipeSynergies(r);
+      if (!a.present.length && !a.suggest.length && !a.conflicts.length) return "";
+      return `<h2>Associations qui renforcent l'effet</h2>
+        <ul class="syns">${a.present.map((s) => synergyCard(s, "present")).join("")}${a.suggest.map((s) => synergyCard(s, "suggest")).join("")}${a.conflicts.map((c) => synergyCard(c, "conflict")).join("")}</ul>`;
+    })()}
     <h2>Préparation</h2>
     <ol class="steps">${r.steps.map((st) => `<li>${esc(st)}</li>`).join("")}</ol>
     <p class="muted small">Les produits proposés sont les mieux notés pour votre profil parmi les plus vendus en France ; vous pouvez en choisir un autre dans la liste. Recette indicative, pas un avis médical.</p>`;
