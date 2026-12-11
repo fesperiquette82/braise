@@ -5,7 +5,7 @@
 // Valeurs recopiées de l'article : à vérifier dans son tableau 2 avant tout usage sérieux.
 export const DII = [
   { name: "Graisses saturées", value: 0.373,
-    foods: "beurre, crème fraîche, fromages, charcuterie, viandes grasses (côtes, merguez), huile de palme, huile et lait de coco, viennoiseries, biscuits, pâtisseries" },
+    foods: "beurre, crème fraîche, fromages, charcuterie, viandes grasses (côtes, merguez), huile de palme, huile et lait de coco, viennoiseries, biscuits, pâtisseries. Pour le coco, l'effet propre chez l'humain n'est pas tranché (ni clairement pro- ni anti-inflammatoire), mais il reste très riche en graisses saturées : quelques cuillères pour parfumer un plat, pas une base de cuisine" },
   { name: "Graisses totales", value: 0.298,
     foods: "fritures, frites, chips, charcuterie, fromages, sauces (mayonnaise, béarnaise), beurre, crème, pâtisseries, plats préparés riches en matières grasses" },
   { name: "Acides gras trans", value: 0.229,
@@ -59,7 +59,7 @@ export const DII = [
   { name: "Vitamine B6", value: -0.365,
     foods: "pois chiches, volaille, thon, saumon, pomme de terre, banane, avocat, pistaches, graines de tournesol, lentilles, foie, levure alimentaire" },
   { name: "Vitamine A", value: -0.401,
-    foods: "foie de veau ou de volaille, huile de foie de morue, anguille, jaune d'œuf, beurre, fromages, lait entier, et toutes les sources de β-carotène (carotte, patate douce…)" },
+    foods: "surtout le β-carotène des légumes orange et verts (carotte, patate douce, potiron, épinards…), que le corps transforme en vitamine A ; côté animal : foie, huile de foie de morue, jaune d'œuf. Le beurre et les fromages en contiennent aussi, mais avec beaucoup de graisses saturées" },
   { name: "Ail", value: -0.412,
     foods: "ail frais, ail des ours, ail noir, ail en poudre, aïoli, pistou, persillade" },
   { name: "Flavan-3-ols (thé, cacao)", value: -0.415,

@@ -42,3 +42,10 @@ test("chaque association a une source et un niveau de preuve", () => {
     assert.ok(["solide", "modérée", "préliminaire"].includes(s.evidence), s.id);
   }
 });
+
+test("le lait de coco ou le beurre ne comptent pas comme la bonne graisse de l'association", () => {
+  const a = analyzeSynergies(normalizeText("Curry de légumes au curcuma, poivre et lait de coco, beurre"));
+  const s = a.suggest.find((x) => x.id === "curcuma-poivre");
+  assert.ok(s, "suggestion attendue");
+  assert.match(s.missing[0].label, /olive ou de colza/);
+});

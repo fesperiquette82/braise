@@ -29,9 +29,9 @@ export const SYNERGIES = [
     anchor: /curcuma|curry|colombo/,
     partners: [
       { re: /poivre/, label: "une pincée de poivre noir" },
-      { re: /huile|beurre|avocat|lait de coco|noix|amande|sardine|maquereau|saumon/, label: "un peu de matière grasse (huile d'olive ou de colza)" },
+      { re: /huile (d'|de )?(olive|colza|noix|lin)|avocat|noix|amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame/, label: "un peu de bonne graisse (huile d'olive ou de colza, plutôt que beurre ou lait de coco)" },
     ],
-    why: "Seul, le curcuma est très peu absorbé. La pipérine du poivre noir multiplie par vingt environ le passage de la curcumine dans le sang, et une matière grasse l'aide à se dissoudre.",
+    why: "Seul, le curcuma est très peu absorbé. La pipérine du poivre noir multiplie par vingt environ le passage de la curcumine dans le sang, et une matière grasse l'aide à se dissoudre. Choisissez une graisse insaturée (olive, colza, noix) : le beurre et le lait de coco font aussi l'affaire pour l'absorption, mais ils apportent des graisses saturées.",
     tip: "Ajoutez le curcuma et le poivre ensemble dans l'huile chaude, en début de cuisson.",
     evidence: "solide", source: "piperine",
   },
@@ -39,9 +39,9 @@ export const SYNERGIES = [
     id: "carotenoides-gras",
     title: "Légumes orange, rouges ou verts + huile, et plutôt cuits",
     anchor: /carotte|potiron|butternut|patate douce|tomate|epinard|poivron rouge|courge(?!tte)|mache/,
-    partners: [{ re: /huile|avocat|noix|beurre|sardine|maquereau|saumon|oeuf/, label: "un filet d'huile d'olive ou de colza" }],
+    partners: [{ re: /huile (d'|de )?(olive|colza|noix|lin)|avocat|noix|amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame|oeuf/, label: "un filet d'huile d'olive ou de colza" }],
     why: "Le bêta-carotène et le lycopène sont des pigments liposolubles : sans graisse dans le repas, on en absorbe très peu. La cuisson casse les parois des cellules et les libère.",
-    tip: "Une cuillère d'huile suffit. Pour la tomate, la cuisson avec l'huile d'olive fait le plus de différence.",
+    tip: "Une cuillère d'huile d'olive ou de colza suffit, plutôt que du beurre. Pour la tomate, la cuisson avec l'huile d'olive fait le plus de différence.",
     evidence: "solide", source: "carotenoidFat",
   },
   {
