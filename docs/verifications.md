@@ -24,6 +24,53 @@ Limite : le vérificateur n'a pas pu ouvrir les articles (PubMed et PMC sont blo
   - alcool : libellé corrigé, rappel qu'il est cancérogène ;
   - EDIP : correct ; nuance ajoutée sur la bière et le vin.
 
-### Associations (`js/synergies.js`), profils, règles et recettes
+### Associations (`js/synergies.js`)
+
+Limite : PubMed n'était pas accessible. Les 10 articles cités ont été retrouvés par recherche web (résumés), et ils existent bien.
+
+- Bug corrigé : « cuillère à café » déclenchait les alertes « café ».
+- Autres détections corrigées :
+  - « noix de muscade » et « noix de coco » ne comptent plus comme bonnes graisses ;
+  - le poivre de Cayenne, du Sichuan et le poivre rose ne comptent plus comme poivre noir ;
+  - « lin » ne se déclenche plus dans « linguine » ;
+  - « haricots verts » ne comptent plus comme source de fer ;
+  - « citronnelle » ne compte plus comme citron, et le persil ou la tomate ne comptent plus comme sources de vitamine C.
+- Curcuma + poivre : le facteur « 20 » vient d'une petite étude ancienne à forte dose. Preuves revues à « modérées », et ajout d'une mise en garde sur les compléments (foie, interactions).
+- Fer + vitamine C : effet net au cours d'un repas, modeste sur les réserves. Preuves revues à « modérées ».
+- Gingembre + curcuma : la phrase « les deux épices les plus anti-inflammatoires » a été retirée.
+- Yaourt + fibres : preuves revues à « préliminaires ». Rappel ajouté : les probiotiques n'ont pas montré d'efficacité dans la maladie de Crohn.
+- Lin moulu : preuves revues à « modérées ». Mise en garde en cas de sténose.
+- Lévothyroxine : café 30 à 60 min ; compléments de calcium et de fer 4 h ; pour le reste, des habitudes régulières. Lentilles et épinards retirés des aliments signalés.
+- Ajouts :
+  - « facteur viande » (signalé quand il est présent, jamais proposé) ;
+  - trempage, germination et fermentation ;
+  - laitages et fer ;
+  - pamplemousse et médicaments ;
+  - alcool et méthotrexate.
+
+### Profils, règles et recettes
+
+Limite : le vérificateur n'a pu ouvrir aucun site ; ses verdicts reposent sur des résumés de recherche web.
+
+- Dangereux ou faux, corrigé :
+  - tofu marqué « pauvre en iode » ; le soja est maintenant pénalisé pendant le régime pauvre en iode ;
+  - sel de mer proposé comme « sel non iodé » : le produit est remplacé par du sel fin de table, avec vérification des ingrédients (ni iode ni potassium), et le sel de mer est pénalisé pendant le régime ;
+  - l'additif E400 manquait dans la liste des algues ;
+  - le thé à « quatre heures » de la lévothyroxine a été remplacé par « 30 à 60 minutes après le comprimé ».
+- Poussée de MICI : pénalités divisées par deux (fibres 12 → 6, légumes et céréales complètes 4 → 2). Le texte précise qu'une alimentation pauvre en résidus n'est vraiment indiquée qu'en cas de sténose avec symptômes d'occlusion.
+- Viande et MICI : la pénalité devient une simple information (conseil de réduction formulé pour la RCH ; preuves insuffisantes dans la maladie de Crohn).
+- Polyarthrite : formulations précisées (oméga-3 à doses de compléments, risque de *survenue* pour les sodas, sel : résultats inconstants). Nouvelle source pour l'alcool et le méthotrexate.
+- Thyroïde : le profil devient « Lévothyroxine (thyroïde opérée ou hypothyroïdie) ». Ajout des noix.
+- Règles de score :
+  - sources corrigées pour les sucres et le sel (absents du DII) ;
+  - textes revus : polysorbates, CMC, carraghénanes, E171 (génotoxicité), édulcorants (saccharine, sucralose) ;
+  - seules les huiles *partiellement* hydrogénées sont pénalisées ;
+  - E472e remplacé par E472c ;
+  - légumes : source DII au lieu de l'EDIP ; cannelle retirée des épices.
+- Recettes :
+  - superlatifs retirés (« le plus anti-inflammatoire ») ;
+  - notes ajoutées : étiquettes du pain et du bouillon pour le régime pauvre en iode, galettes de riz blanc en poussée, boisson végétale sans soja ni iode ajouté.
+
+### Relecture des corrections
 
 En cours.

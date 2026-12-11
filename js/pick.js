@@ -18,6 +18,7 @@ export function usableProducts(ing, products) {
     if (!p.code || productName(p) === `Produit ${p.code}`) return false;
     if (!(p.nutriments && Object.keys(p.nutriments).length) || !(p.ingredients_text_fr || p.ingredients_text)) return false;
     const name = normalizeText(productName(p));
+    if (ing.excludeIngredients && ing.excludeIngredients.test(normalizeText(p.ingredients_text_fr || p.ingredients_text || ""))) return false;
     return (!ing.name || ing.name.test(name)) && (!ing.exclude || !ing.exclude.test(name));
   });
 }

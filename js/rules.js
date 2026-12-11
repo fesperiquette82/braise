@@ -5,6 +5,14 @@
 const pubmed = (q) => "https://pubmed.ncbi.nlm.nih.gov/?term=" + encodeURIComponent(q);
 
 export const SOURCES = {
+  sugars: {
+    label: "Synthèses : sucres ajoutés et marqueurs inflammatoires (preuves limitées)",
+    url: pubmed("added sugar intake inflammatory markers C-reactive protein systematic review"),
+  },
+  saltTh17: {
+    label: "Kleinewietfeld et al., Nature, 2013 — sel et lymphocytes Th17 (souris, laboratoire)",
+    url: pubmed("Kleinewietfeld sodium chloride drives autoimmune disease by the induction of pathogenic TH17 cells"),
+  },
   dii: {
     label: "Shivappa et al., Public Health Nutrition, 2014 — Dietary Inflammatory Index",
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3925198/",
@@ -64,8 +72,8 @@ export const NUTRIENT_RULES = [
   {
     id: "sugars", key: "sugars_100g", kind: "pro", lo: 5, hi: 30, max: 14,
     loDrink: 2, hiDrink: 10,
-    label: "Sucres", unit: "g", source: "dii",
-    why: "Charge glycémique élevée : les pics de glucose favorisent le stress oxydatif et l'inflammation.",
+    label: "Sucres", unit: "g", source: "sugars",
+    why: "Les sucres ajoutés en excès sont associés à des marqueurs inflammatoires plus élevés ; le mécanisme (pics de glucose, stress oxydatif) est plausible, mais les preuves restent limitées. Le DII ne compte pas les sucres en tant que tels.",
   },
   {
     id: "satfat", key: "saturated-fat_100g", kind: "pro", lo: 1.5, hi: 12, max: 14,
@@ -74,13 +82,13 @@ export const NUTRIENT_RULES = [
   },
   {
     id: "salt", key: "salt_100g", kind: "pro", lo: 0.5, hi: 2.5, max: 6,
-    label: "Sel", unit: "g", source: "dii",
-    why: "Un apport élevé en sel est associé à l'activation de lymphocytes pro-inflammatoires (Th17).",
+    label: "Sel", unit: "g", source: "saltTh17",
+    why: "Chez la souris et en laboratoire, un excès de sel active des lymphocytes pro-inflammatoires (Th17) ; chez l'humain, les données sont encore limitées. Le DII ne compte pas le sel.",
   },
   {
     id: "energy", key: "energy-kcal_100g", kind: "pro", lo: 250, hi: 500, max: 4,
     label: "Densité énergétique", unit: "kcal", source: "dii",
-    why: "L'excès calorique est pro-inflammatoire dans le DII (+0,180).",
+    why: "L'excès calorique global est pro-inflammatoire dans le DII (+0,180) ; les produits très caloriques y contribuent vite.",
   },
   {
     id: "fiber", key: "fiber_100g", kind: "anti", lo: 0, hi: 8, max: 16,
@@ -106,19 +114,19 @@ export const NOVA_RULES = {
 // Additifs à surveiller. codes = étiquettes Open Food Facts (en:eXXX).
 export const ADDITIVE_RULES = [
   { codes: ["e433", "e432", "e434", "e435", "e436"], name: "Polysorbates", delta: -6, source: "chassaing2015",
-    why: "Émulsifiants qui altèrent le mucus intestinal et favorisent une inflammation de bas grade chez la souris." },
+    why: "Le polysorbate 80 (E433) altère le mucus intestinal et favorise une inflammation de bas grade chez la souris ; les autres polysorbates sont pénalisés par précaution." },
   { codes: ["e466", "e468", "e469"], name: "Carboxyméthylcellulose", delta: -6, source: "chassaing2022",
-    why: "Modifie le microbiote et le mucus intestinal, y compris dans un essai chez l'humain." },
+    why: "Dans un essai chez des adultes en bonne santé, la carboxyméthylcellulose (E466) a modifié le microbiote et le mucus intestinal ; E468 et E469 sont pénalisés par précaution." },
   { codes: ["e407", "e407a"], name: "Carraghénanes", delta: -5, source: "carrageenan",
-    why: "Utilisés en laboratoire pour provoquer une inflammation ; effets intestinaux observés chez l'animal." },
-  { codes: ["e471", "e472e", "e472b"], name: "Mono- et diglycérides d'acides gras", delta: -3, source: "sellem2023",
-    why: "Associés à un risque cardiovasculaire accru dans la cohorte NutriNet-Santé." },
+    why: "Effets intestinaux observés chez l'animal et en laboratoire, souvent avec des formes dégradées différentes de l'additif alimentaire ; l'EFSA (2018) n'a pas conclu à un risque mais demande plus de données, et l'IOIBD conseille de les limiter dans les MICI." },
+  { codes: ["e471", "e472b", "e472c"], name: "Mono- et diglycérides d'acides gras", delta: -3, source: "sellem2023",
+    why: "Les mono- et diglycérides (E471, E472b, E472c) ont été associés à un risque cardiovasculaire accru dans la cohorte NutriNet-Santé (étude d'observation)." },
   { codes: ["e249", "e250", "e251", "e252"], name: "Nitrites et nitrates", delta: -6, source: "iarc",
     why: "Marqueurs de viande transformée ; formation de composés nitrosés." },
   { codes: ["e171"], name: "Dioxyde de titane", delta: -5, source: "e171",
-    why: "Nanoparticules : effets sur la muqueuse intestinale, interdit dans l'UE." },
+    why: "Interdit dans l'UE depuis 2022 : l'EFSA ne peut plus exclure qu'il endommage l'ADN (génotoxicité) ; des effets sur la muqueuse intestinale sont aussi décrits chez l'animal." },
   { codes: ["e950", "e951", "e954", "e955", "e962"], name: "Édulcorants artificiels", delta: -4, source: "suez",
-    why: "Perturbent le microbiote et la tolérance au glucose chez une partie des personnes." },
+    why: "Dans un essai, la saccharine (E954) et le sucralose (E955) ont modifié le microbiote et la réponse glycémique chez une partie des personnes ; les autres édulcorants sont pénalisés par précaution." },
 ];
 export const ADDITIVES_CAP = -18;
 
@@ -131,14 +139,14 @@ export const INGREDIENT_RULES = [
     why: "Groupe pro-inflammatoire de l'EDIP ; classée cancérogène par le CIRC." },
   { id: "red-meat", kind: "pro", delta: -4, source: "edip", label: "Viande rouge",
     re: /\b(boeuf|porc|agneau|veau|mouton|beef|pork|lamb)\b/, unless: "processed-meat",
-    why: "Groupe pro-inflammatoire de l'EDIP (fer héminique, Neu5Gc)." },
-  { id: "hydrogenated", kind: "pro", delta: -10, source: "trans", label: "Huile hydrogénée",
-    re: /(?<!non |non-)(partiellement )?hydrogenee?s?\b|(?<!non-)hydrogenated/,
-    why: "Source d'acides gras trans, fortement pro-inflammatoires." },
+    why: "Groupe pro-inflammatoire de l'EDIP." },
+  { id: "hydrogenated", kind: "pro", delta: -10, source: "trans", label: "Huile partiellement hydrogénée",
+    re: /partiellement hydrogenee?s?\b|partially hydrogenated/,
+    why: "Source des acides gras trans industriels, fortement pro-inflammatoires (limités à 2 g pour 100 g de matière grasse dans l'UE depuis 2021). Les huiles totalement hydrogénées sont surtout saturées, et comptées comme telles." },
   { id: "palm", kind: "pro", delta: -3, source: "dii", label: "Huile de palme",
     re: /\bpalme\b|palmiste|\bpalm (oil|fat|kernel)/,
     why: "Très riche en graisses saturées." },
-  { id: "syrups", kind: "pro", delta: -4, source: "edip", label: "Sirops de sucre",
+  { id: "syrups", kind: "pro", delta: -4, source: "sugars", label: "Sirops de sucre",
     re: /sirop de (glucose|fructose|mais|glucose-fructose)|glucose-fructose|fructose-glucose|dextrose|high fructose|isoglucose/,
     why: "Sucres rapides ajoutés, typiques des produits ultra-transformés." },
   { id: "refined-flour", kind: "pro", delta: -3, source: "edip", label: "Céréales raffinées",
@@ -163,12 +171,12 @@ export const INGREDIENT_RULES = [
   { id: "nuts-seeds", kind: "anti", delta: 3, source: "dii", label: "Fruits à coque et graines",
     re: /(?<!huile de )\bnoix\b(?! de coco)|\bamandes?\b|\bnoisettes?\b|\bpistaches?\b|graines de (lin|chia|courge|tournesol)|\bwalnuts?\b|\balmonds?\b/,
     why: "Magnésium, vitamine E et bons acides gras." },
-  { id: "vegetables", kind: "anti", delta: 3, source: "edip", label: "Légumes verts ou orangés",
+  { id: "vegetables", kind: "anti", delta: 3, source: "dii", label: "Légumes verts ou orangés",
     re: /\bepinards?\b|\bchoux?\b|\bbrocolis?\b|\bkale\b|\bcarottes?\b|\bpotiron\b|\bcourges?\b|patate douce|\bpoivrons?\b|\bspinach\b|\bbroccoli\b|\bcarrots?\b/,
-    why: "Légumes à feuilles vertes et légumes jaune foncé : groupes anti-inflammatoires de l'EDIP." },
+    why: "Fibres, caroténoïdes, vitamines et flavonoïdes, paramètres anti-inflammatoires du DII. Dans l'EDIP, seuls les légumes verts à feuilles et jaune foncé sont du côté anti-inflammatoire." },
   { id: "spices", kind: "anti", delta: 2, source: "dii", label: "Épices et aromates",
-    re: /\bcurcuma\b|\bgingembre\b|\bcannelle\b|\bail\b|\borigan\b|\bromarin\b|\bthym\b|\bturmeric\b|\bginger\b|\bgarlic\b/,
-    why: "Curcuma (−0,785), gingembre (−0,453), ail (−0,412) dans le DII." },
+    re: /\bcurcuma\b|\bgingembre\b|\bail\b|\borigan\b|\bromarin\b|\bthym\b|\bturmeric\b|\bginger\b|\bgarlic\b/,
+    why: "Curcuma (−0,785), gingembre (−0,453), ail (−0,412), thym et origan (−0,102), romarin (−0,013) dans le DII." },
   { id: "fermented", kind: "anti", delta: 2, source: "wastyk", label: "Aliments fermentés",
     re: /\bkefir\b|ferments lactiques|\bchoucroute\b|\bkimchi\b|\bmiso\b|cultures? vivantes?|live cultures/,
     why: "Un régime riche en aliments fermentés a réduit les marqueurs inflammatoires dans un essai." },

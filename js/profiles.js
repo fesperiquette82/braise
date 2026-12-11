@@ -41,6 +41,10 @@ export const PROFILE_SOURCES = {
     label: "Aliments et absorption de la lévothyroxine (revue)",
     url: pubmed("food interference levothyroxine absorption review"),
   },
+  mtx: {
+    label: "Recommandations sur l'usage du méthotrexate dans les maladies rhumatismales (alcool et foie)",
+    url: pubmed("methotrexate rheumatic disorders recommendations alcohol liver 3E initiative"),
+  },
   lowIodine: {
     label: "American Thyroid Association — régime pauvre en iode avant iode radioactif",
     url: "https://www.thyroid.org/low-iodine-diet/",
@@ -50,14 +54,14 @@ export const PROFILE_SOURCES = {
 // Définition des profils affichés dans « Mon profil ».
 export const PROFILES = [
   { id: "mici", label: "MICI (maladie de Crohn, RCH)",
-    help: "Renforce les règles sur les additifs et la viande ; en poussée, passe en logique pauvre en fibres.",
+    help: "Renforce les règles sur les additifs ; en poussée, favorise les aliments pauvres en résidus.",
     options: [
-      { id: "flare", label: "Je suis en poussée", help: "Régime pauvre en fibres : temporaire, à valider avec votre gastro-entérologue." },
+      { id: "flare", label: "Je suis en poussée", help: "Pendant une poussée, beaucoup de personnes tolèrent mieux une alimentation pauvre en résidus ; elle n'est vraiment indiquée qu'en cas de sténose avec symptômes d'occlusion. À limiter dans le temps, avec votre gastro-entérologue." },
       { id: "lactose", label: "Je digère mal le lactose", help: "Pénalise les produits laitiers non délactosés." },
     ] },
   { id: "ra", label: "Polyarthrite rhumatoïde",
     help: "Favorise le modèle méditerranéen (poissons gras, huile d'olive) ; pénalise sodas sucrés et sel." },
-  { id: "thyroid", label: "Ablation de la thyroïde",
+  { id: "thyroid", label: "Lévothyroxine (thyroïde opérée ou hypothyroïdie)",
     help: "Alertes sur les aliments qui gênent l'absorption du Levothyrox. N'influe pas sur le score.",
     options: [
       { id: "lowIodine", label: "Régime pauvre en iode en cours", help: "Avant un traitement par iode radioactif : pénalise fortement les sources d'iode." },
@@ -89,12 +93,12 @@ const f = (kind, id, label, delta, detail, why, source) => ({ kind, id, label, d
 
 const MICI_ADDITIVES = ["e407", "e407a", "e466", "e433", "e171"];
 const SULFITES = ["e220", "e221", "e222", "e223", "e224", "e225", "e226", "e227", "e228"];
-const POLYOLS = ["e420", "e421", "e953", "e965", "e966", "e967", "e968"];
+const POLYOLS = ["e420", "e421", "e953", "e964", "e965", "e966", "e967", "e968"];
 const FLARE_FLIP = {
-  "whole-grain": "Céréales complètes : riches en fibres insolubles, à limiter en poussée.",
+  "whole-grain": "Céréales complètes : riches en fibres insolubles, souvent moins bien tolérées en poussée.",
   "legumes": "Légumineuses : fibres et fermentation, souvent mal tolérées en poussée.",
-  "nuts-seeds": "Fruits à coque et graines : résidus, à éviter en poussée et en cas de sténose.",
-  "vegetables": "Légumes riches en fibres : à consommer cuits et mixés en poussée.",
+  "nuts-seeds": "Fruits à coque et graines : résidus, à éviter en cas de sténose et souvent mal tolérés en poussée.",
+  "vegetables": "Légumes riches en fibres : souvent mieux tolérés cuits, pelés ou mixés en poussée.",
 };
 
 /**
@@ -129,8 +133,8 @@ export function applyProfiles(factors, ctx, profileIn) {
         "À limiter selon les recommandations de l'IOIBD.", "ioibd"));
     }
     if (has("processed-meat") || has("red-meat")) {
-      out.push(f("pro", "mici-meat", "Viande rouge ou transformée", -3, "Pénalité MICI",
-        "L'IOIBD conseille de réduire viande rouge et viande transformée, en particulier dans la RCH.", "ioibd"));
+      out.push(f("info", "mici-meat", "Viande rouge ou transformée", 0, "À savoir pour les MICI",
+        "L'IOIBD conseille de réduire viande rouge et viande transformée dans la RCH ; dans la maladie de Crohn, les preuves sont insuffisantes pour le recommander.", "ioibd"));
     }
 
     if (p.flare) {
@@ -138,13 +142,13 @@ export function applyProfiles(factors, ctx, profileIn) {
       const fib = num(n["fiber_100g"]);
       out = out.filter((x) => x.id !== "fiber");
       if (fib !== null && fib > 1.5) {
-        const d = -Math.round(Math.min(12, ((fib - 1.5) / 4.5) * 12) * 10) / 10;
+        const d = -Math.round(Math.min(6, ((fib - 1.5) / 4.5) * 6) * 10) / 10;
         out.push(f("pro", "flare-fiber", "Fibres (poussée)", d, `${String(fib).replace(".", ",")} g pour 100 g`,
-          "En poussée, un régime pauvre en fibres limite les symptômes ; indispensable en cas de sténose.", "espen"));
+          "Pendant une poussée, beaucoup de personnes tolèrent mieux une alimentation pauvre en résidus ; elle n'est vraiment indiquée qu'en cas de sténose avec symptômes d'occlusion. À limiter dans le temps, avec votre gastro-entérologue.", "espen"));
       }
       // Groupes riches en résidus : inversés.
       out = out.map((x) => FLARE_FLIP[x.id]
-        ? f("pro", "flare-" + x.id, x.label + " (poussée)", -4, x.detail, FLARE_FLIP[x.id], "espen")
+        ? f("pro", "flare-" + x.id, x.label + " (poussée)", -2, x.detail, FLARE_FLIP[x.id], "espen")
         : x);
       const pol = additives.filter((a) => POLYOLS.includes(a));
       if (pol.length || /sorbitol|maltitol|xylitol|mannitol|isomalt|lactitol/.test(text)) {
@@ -191,23 +195,23 @@ export function applyProfiles(factors, ctx, profileIn) {
   if (p.ra) {
     const o3 = out.find((x) => x.id === "omega3");
     if (o3) out.push(f("anti", "ra-omega3", "Oméga-3 (polyarthrite)", Math.round(o3.delta * 0.5 * 10) / 10, o3.detail,
-      "Les oméga-3 marins réduisent modestement les douleurs articulaires.", "raOmega3"));
+      "Les oméga-3, surtout ceux des poissons gras, réduisent modestement les douleurs articulaires dans les essais (à doses de compléments).", "raOmega3"));
     if (has("fatty-fish")) out.push(f("anti", "ra-fish", "Poisson gras (polyarthrite)", 3, "Bonus polyarthrite",
-      "Pilier du modèle méditerranéen, seul régime conditionnellement recommandé par l'ACR.", "acr"));
+      "Un élément du modèle méditerranéen, le seul régime que l'ACR recommande (de façon conditionnelle).", "acr"));
     if (has("olive-oil")) out.push(f("anti", "ra-olive", "Huile d'olive (polyarthrite)", 2, "Bonus polyarthrite",
-      "Modèle méditerranéen recommandé par l'ACR.", "acr"));
+      "Un élément du modèle méditerranéen recommandé par l'ACR.", "acr"));
     if (has("sugary-drink")) out.push(f("pro", "ra-soda", "Soda sucré (polyarthrite)", -4, "Pénalité polyarthrite",
-      "Les sodas sucrés sont associés à un risque accru de polyarthrite chez la femme.", "raSoda"));
+      "Les sodas sucrés sont associés à un risque accru de survenue de la polyarthrite chez la femme.", "raSoda"));
     const salt = out.find((x) => x.id === "salt");
     if (salt) out.push(f("pro", "ra-salt", "Sel (polyarthrite)", Math.round(salt.delta * 0.5 * 10) / 10, salt.detail,
-      "Un apport élevé en sel est associé à la polyarthrite et à l'activation de cellules pro-inflammatoires.", "raSalt"));
+      "Un apport élevé en sel a été associé à la polyarthrite dans quelques études (résultats inconstants) et active des cellules pro-inflammatoires chez l'animal.", "raSalt"));
     if (cats.includes("en:alcoholic-beverages") || num(n["alcohol_100g"]) > 0.5) {
       out.push(f("info", "ra-alcohol", "Alcool et méthotrexate", 0, "Boisson alcoolisée",
-        "Si vous prenez du méthotrexate, l'alcool augmente le risque pour le foie : à voir avec votre rhumatologue.", "acr"));
+        "Si vous prenez du méthotrexate, l'alcool augmente le risque pour le foie : à voir avec votre rhumatologue.", "mtx"));
     }
   }
 
-  // ----- Ablation de la thyroïde -----
+  // ----- Traitement par lévothyroxine -----
   if (p.thyroid) {
     const info = (id, label, why) => out.push(f("info", id, label, 0, "Prise de Levothyrox", why, "levothyrox"));
     if (allergens.includes("en:soybeans") || /\bsoja\b|\bsoy\b/.test(text)) {
@@ -228,6 +232,9 @@ export function applyProfiles(factors, ctx, profileIn) {
     if (fib !== null && fib >= 6) {
       info("thy-fiber", "Riche en fibres", "Beaucoup de fibres au petit-déjeuner peut diminuer l'absorption ; gardez des habitudes régulières.");
     }
+    if (/\bnoix\b(?! de (muscade|coco))|walnut/.test(text)) {
+      info("thy-walnut", "Noix", "Les noix figurent parmi les aliments qui peuvent gêner l'absorption de la lévothyroxine : gardez des habitudes régulières.");
+    }
     if (/pamplemousse|grapefruit/.test(text)) {
       info("thy-grapefruit", "Pamplemousse", "Peut modifier l'absorption du Levothyrox chez certaines personnes.");
     }
@@ -236,8 +243,12 @@ export function applyProfiles(factors, ctx, profileIn) {
       const io = (id, label, detail) => out.push(f("pro", id, label, -10, detail,
         "À éviter pendant le régime pauvre en iode qui précède l'iode radioactif.", "lowIodine"));
       if (/sel iode|iodized salt|iodure|iodate/.test(text)) io("iod-salt", "Sel iodé", "Dans les ingrédients");
-      if (/\balgues?\b|kombu|wakame|nori|varech|kelp|agar/.test(text) || additives.some((a) => /^e40[1-7]/.test(a))) {
-        io("iod-seaweed", "Algues ou dérivés", "Algues ou additifs issus d'algues (E401–E407)");
+      else if (/sel (de mer|marin)|fleur de sel|sea salt/.test(text)) io("iod-seasalt", "Sel de mer", "Le sel de mer est exclu du régime pauvre en iode");
+      if (/\balgues?\b|kombu|wakame|nori|varech|kelp|agar/.test(text) || additives.some((a) => /^e40[0-7]/.test(a))) {
+        io("iod-seaweed", "Algues ou dérivés", "Algues ou additifs issus d'algues (E400–E407)");
+      }
+      if (allergens.includes("en:soybeans") || /\bsoja\b|\bsoy\b|\btofu\b/.test(text)) {
+        io("iod-soy", "Soja", "L'American Thyroid Association conseille d'éviter ou de limiter le soja avant l'iode radioactif");
       }
       if (allergens.includes("en:fish") || allergens.includes("en:crustaceans") || allergens.includes("en:molluscs")) {
         io("iod-seafood", "Produits de la mer", "Poissons, crustacés ou mollusques");

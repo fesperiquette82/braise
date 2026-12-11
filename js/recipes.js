@@ -1,7 +1,7 @@
 // Recettes de Douce Assiette. Les ingrédients emballés renvoient à une catégorie Open Food Facts :
 // de vrais produits (avec code-barres) y sont présélectionnés par tools/build-recipe-products.mjs.
 // flare : compatible avec une poussée de MICI (pauvre en fibres, aliments cuits, pelés ou mixés).
-// lowIodine : compatible avec un régime pauvre en iode (pas de laitage, œuf, produit de la mer, algue).
+// lowIodine : compatible avec un régime pauvre en iode (pas de laitage, œuf, produit de la mer, algue, soja, sel de mer ni sel iodé).
 
 export const INGREDIENTS = {
   oats: { label: "Flocons d'avoine", tags: ["en:rolled-oats"], name: /avoine/, exclude: /miel|chocolat|fruits|muesli|granola/ },
@@ -25,7 +25,7 @@ export const INGREDIENTS = {
   flax: { label: "Graines de lin", tags: ["en:flax-seeds", "en:linseeds"], name: /\blin\b/, exclude: /melange|tournesol|courge|chia/ },
   tofu: { label: "Tofu nature", tags: ["en:plain-tofu", "en:tofu", "en:tofus"], name: /tofu/, exclude: /fume|grille|sesame|rosso|basilic|herbe|curry|olive|tomate|soyeux|dessert|marine/ },
   broth: { label: "Bouillon de légumes", tags: ["en:vegetable-broths", "en:vegetable-stock-cubes", "en:broths"], name: /bouillon/, exclude: /boeuf|poulet|volaille|poisson|crevette/ },
-  salt: { label: "Sel non iodé", tags: ["en:sea-salts", "en:salts"], name: /\bsel\b/, exclude: /chips|iod|herbamare|aromat|diet|biscuit|poivre|cacahuete|amande|crackers?|caramel|beurre|graines/ },
+  salt: { label: "Sel fin non iodé", tags: ["en:table-salts", "en:salts"], name: /\bsel\b/, exclude: /chips|iod|herbamare|aromat|diet|biscuit|poivre|cacahuete|amande|crackers?|caramel|beurre|graines|de mer|marin|guerande|fleur de sel|camargue|noirmoutier|ile de re|celeri|ail|sodium|potassium|reduit|allege/, excludeIngredients: /iod|potassium/ },
   almonds: { label: "Amandes nature", tags: ["en:almonds", "en:shelled-almonds"], name: /amande/, exclude: /sale|chocolat|caramel|miel|poudre|effile|puree|lait|boisson|pate|drage|biscuit|fume|tamari|melange/ },
   darkChocolate: { label: "Chocolat noir 70 % minimum", tags: ["en:dark-chocolates-70", "en:extra-dark-chocolates", "en:dark-chocolates"], name: /noir|cacao|dark/, exclude: /lait|praline|caramel|orange|menthe|noisette|amande|fourre|biscuit|\bsel\b|piment|cookie|gateau|dessert|cuisine|patissier|riz souffle|quinoa/ },
   riceCakes: { label: "Galettes de riz soufflé", tags: ["en:puffed-rice-cakes", "en:rice-cakes"], name: /galette|riz souffle/, exclude: /chocolat|caramel|yaourt|fromage|tomate|paprika|sarrasin|\bmais\b|quinoa|lentille|chia|pois|sesame/ },
@@ -115,7 +115,7 @@ export const RECIPES = [
     id: "soupe-potiron", title: "Velouté de potiron au gingembre", time: 35, servings: 4,
     meals: ["diner"],
     flare: true, lowIodine: false,
-    intro: "Mixé, il reste doux pour l'intestin ; le gingembre est l'un des aliments les plus anti-inflammatoires du DII.",
+    intro: "Mixé, il reste doux pour l'intestin ; le gingembre fait partie des composants anti-inflammatoires du DII.",
     items: [
       { key: "broth", qty: "1 l" }, { key: "oliveOil", qty: "1 c. à soupe" },
       { fresh: "Potiron", qty: "1 kg" }, { fresh: "Gingembre frais", qty: "1 morceau de 2 cm", note: "à réduire en poussée" },
@@ -133,7 +133,7 @@ export const RECIPES = [
     intro: "Fibres, magnésium et oméga-3 végétaux pour bien démarrer la journée (hors poussée).",
     items: [
       { key: "oats", qty: "50 g" }, { key: "walnuts", qty: "15 g" },
-      { fresh: "Banane", qty: "1" }, { fresh: "Eau ou boisson végétale", qty: "250 ml" }, { fresh: "Cannelle", qty: "1 pincée" },
+      { fresh: "Banane", qty: "1" }, { fresh: "Eau ou boisson végétale", qty: "250 ml", note: "pour le régime pauvre en iode : eau, ou boisson végétale sans soja et non enrichie en iode" }, { fresh: "Cannelle", qty: "1 pincée" },
     ],
     steps: [
       "Faites chauffer les flocons dans l'eau 4 à 5 minutes en remuant.",
@@ -188,7 +188,7 @@ export const RECIPES = [
     id: "bowl-quinoa", title: "Bowl quinoa, pois chiches et légumes rôtis au curcuma", time: 35, servings: 2,
     meals: ["dejeuner"],
     flare: false, lowIodine: true,
-    intro: "Céréale complète, légumineuse, légumes et curcuma : presque tous les leviers anti-inflammatoires réunis.",
+    intro: "Quinoa (pseudo-céréale riche en fibres), légumineuse, légumes et curcuma réunis dans un même plat.",
     items: [
       { key: "quinoa", qty: "120 g" }, { key: "chickpeas", qty: "200 g" }, { key: "oliveOil", qty: "2 c. à soupe" },
       { fresh: "Patate douce", qty: "1" }, { fresh: "Brocoli", qty: "½" }, { fresh: "Curcuma, poivre", qty: "1 c. à café" },
@@ -205,7 +205,7 @@ export const RECIPES = [
     flare: false, lowIodine: true,
     intro: "Un petit-déjeuner salé riche en fibres et en bons acides gras.",
     items: [
-      { key: "wholemealBread", qty: "2 tranches" }, { key: "flax", qty: "1 c. à soupe" },
+      { key: "wholemealBread", qty: "2 tranches", note: "régime pauvre en iode : vérifiez l'étiquette (ni lait ni sel iodé)" }, { key: "flax", qty: "1 c. à soupe" },
       { fresh: "Avocat", qty: "½" }, { fresh: "Citron", qty: "quelques gouttes" },
     ],
     steps: ["Écrasez l'avocat avec le citron, tartinez, parsemez de graines de lin moulues."],
@@ -213,7 +213,7 @@ export const RECIPES = [
   {
     id: "tofu-riz-brocoli", title: "Tofu sauté, riz et brocoli", time: 25, servings: 2,
     meals: ["dejeuner", "diner"],
-    flare: false, lowIodine: true,
+    flare: false, lowIodine: false,
     intro: "Isoflavones du soja et légumes verts. Avec une thyroïde opérée, prenez ce plat à distance du Levothyrox.",
     items: [
       { key: "tofu", qty: "200 g" }, { key: "basmati", qty: "120 g" }, { key: "rapeseedOil", qty: "1 c. à soupe" },
@@ -283,7 +283,7 @@ export const RECIPES = [
     meals: ["collation"],
     flare: true, lowIodine: true,
     intro: "Une collation très digeste, adaptée aux jours de poussée et au régime pauvre en iode.",
-    items: [{ key: "riceCakes", qty: "2 galettes" }, { key: "compote", qty: "1 pot" }],
+    items: [{ key: "riceCakes", qty: "2 galettes", note: "en poussée, préférez des galettes de riz blanc plutôt que complet" }, { key: "compote", qty: "1 pot" }],
     steps: ["Tartinez les galettes de compote, ou mangez-les à côté."],
   },
   {
@@ -291,17 +291,17 @@ export const RECIPES = [
     meals: ["collation"],
     flare: false, lowIodine: true,
     intro: "Magnésium et vitamine E des amandes, catéchines du thé vert.",
-    items: [{ key: "almonds", qty: "1 poignée (20 g)" }, { fresh: "Thé vert", qty: "1 tasse", note: "à quatre heures du Levothyrox si vous en prenez" }],
+    items: [{ key: "almonds", qty: "1 poignée (20 g)" }, { fresh: "Thé vert", qty: "1 tasse", note: "si vous prenez de la lévothyroxine, au moins 30 à 60 minutes après le comprimé" }],
     steps: ["Faites infuser le thé 2 à 3 minutes dans une eau à 80 °C, servez avec les amandes."],
   },
   {
     id: "dahl-corail", title: "Dahl de lentilles corail au curcuma", time: 30, servings: 3,
     meals: ["dejeuner", "diner"],
     flare: false, lowIodine: true,
-    intro: "Curcuma, gingembre et légumineuses : le plat le plus anti-inflammatoire de la liste selon le DII.",
+    intro: "Curcuma, gingembre et légumineuses : plusieurs composants anti-inflammatoires du DII dans un même plat.",
     items: [
       { key: "redLentils", qty: "200 g" }, { key: "basmati", qty: "150 g" }, { key: "oliveOil", qty: "1 c. à soupe" },
-      { key: "broth", qty: "1 cube" },
+      { key: "broth", qty: "1 cube", note: "régime pauvre en iode : choisissez un bouillon sans sel iodé" },
       { fresh: "Oignon, carotte", qty: "1 de chaque" }, { fresh: "Curcuma, gingembre, poivre", qty: "1 c. à café de curcuma" },
     ],
     steps: [

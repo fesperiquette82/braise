@@ -25,7 +25,7 @@ test("pas de faux positifs sur des mots proches", () => {
 });
 
 test("thé et lentilles au même repas : conflit signalé ; lévothyroxine selon le profil", () => {
-  const text = normalizeText("Salade de lentilles, thé vert");
+  const text = normalizeText("Tofu et lentilles, thé vert");
   assert.ok(ids(analyzeSynergies(text).conflicts).includes("the-fer"));
   assert.ok(!ids(analyzeSynergies(text).conflicts).includes("levothyrox"));
   assert.ok(ids(analyzeSynergies(text, { thyroid: true }).conflicts).includes("levothyrox"));

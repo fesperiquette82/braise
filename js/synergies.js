@@ -20,64 +20,96 @@ export const SYNERGY_SOURCES = {
   flaxGround: { label: "Austria et al., 2008 : graines de lin entières ou moulues", url: pubmed("Austria bioavailability of alpha-linolenic acid in subjects after ingestion of three different forms of flaxseed") },
   teaIron: { label: "Hurrell et al., 1999 : thé, café et absorption du fer", url: pubmed("Hurrell inhibition of non-haem iron absorption in man by polyphenolic-containing beverages") },
   levoFood: { label: "Wiesner et al., 2021 : aliments et absorption de la lévothyroxine", url: pubmed("Wiesner levothyroxine interactions with food and dietary supplements systematic review") },
+  meatFactor: { label: "Études sur le « facteur viande » et l'absorption du fer non héminique", url: pubmed("meat factor enhancement of non-heme iron absorption") },
+  phytate: { label: "Synthèses sur la réduction des phytates (trempage, germination, fermentation)", url: pubmed("phytate reduction soaking germination fermentation iron zinc bioavailability review") },
+  calciumIron: { label: "Hallberg et al., 1991 : calcium et absorption du fer", url: pubmed("Hallberg calcium effect of different amounts on nonheme and heme iron absorption in humans") },
+  grapefruit: { label: "Bailey et al., 2013 : interactions du pamplemousse avec les médicaments", url: pubmed("Bailey grapefruit-medication interactions forbidden fruit or avoidable consequences") },
+  mtxAlcohol: { label: "Recommandations sur l'alcool et le méthotrexate dans la polyarthrite", url: pubmed("methotrexate alcohol consumption liver rheumatoid arthritis") },
 };
+
+// Motifs partagés. « cuillère à café » ne doit pas compter comme du café.
+const COFFEE = /(?<!cuillere a |cuilleres a |c\. a )\bcafe\b/;
+const GOOD_FAT = /huile (d'|de )?(olive|colza|noix|lin)|avocat|\bnoix\b(?! de (muscade|coco))|amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame/;
+const PLANT_IRON = /lentille|pois chiche|haricots? (blancs?|rouges?|noirs?|secs?|coco)|tofu|quinoa|sarrasin|graines de courge/;
+const join = (...res) => new RegExp(res.map((r) => r.source).join("|"));
 
 export const SYNERGIES = [
   {
     id: "curcuma-poivre",
     title: "Curcuma + poivre noir + matière grasse",
-    anchor: /curcuma|curry|colombo/,
+    anchor: /curcuma|curry en poudre|poudre de curry|colombo/,
     partners: [
-      { re: /poivre/, label: "une pincée de poivre noir" },
-      { re: /huile (d'|de )?(olive|colza|noix|lin)|avocat|noix|amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame/, label: "un peu de bonne graisse (huile d'olive ou de colza, plutôt que beurre ou lait de coco)" },
+      { re: /poivre(?! de cayenne| de sichuan| rose)/, label: "une pincée de poivre noir" },
+      { re: GOOD_FAT, label: "un peu de bonne graisse (huile d'olive ou de colza, plutôt que beurre ou lait de coco)" },
     ],
-    why: "Seul, le curcuma est très peu absorbé. La pipérine du poivre noir multiplie par vingt environ le passage de la curcumine dans le sang, et une matière grasse l'aide à se dissoudre. Choisissez une graisse insaturée (olive, colza, noix) : le beurre et le lait de coco font aussi l'affaire pour l'absorption, mais ils apportent des graisses saturées.",
-    tip: "Ajoutez le curcuma et le poivre ensemble dans l'huile chaude, en début de cuisson.",
-    evidence: "solide", source: "piperine",
+    why: "Seul, le curcuma est très peu absorbé. Dans une petite étude ancienne, à forte dose (2 g de curcumine et 20 mg de pipérine), la pipérine du poivre noir a nettement augmenté le passage de la curcumine dans le sang ; d'autres études trouvent un effet bien plus faible. La matière grasse aide aussi. Aux doses de la cuisine, l'effet sur l'inflammation n'a pas été démontré chez l'humain.",
+    tip: "Ajoutez le curcuma et le poivre ensemble dans l'huile chaude, en début de cuisson. Préférez une graisse insaturée (olive, colza) au beurre ou au lait de coco.",
+    warning: "En cuisine, pas de souci. Ne transposez pas aux compléments de curcuma ou de pipérine : des atteintes du foie ont été décrites, et ils interagissent avec certains médicaments (anticoagulants, tacrolimus, ciclosporine…). Parlez-en à votre médecin avant d'en prendre.",
+    evidence: "modérée", source: "piperine",
   },
   {
     id: "carotenoides-gras",
     title: "Légumes orange, rouges ou verts + huile, et plutôt cuits",
     anchor: /carotte|potiron|butternut|patate douce|tomate|epinard|poivron rouge|courge(?!tte)|mache/,
-    partners: [{ re: /huile (d'|de )?(olive|colza|noix|lin)|avocat|noix|amande|noisette|sardine|maquereau|saumon|hareng|truite|tahini|sesame|oeuf/, label: "un filet d'huile d'olive ou de colza" }],
-    why: "Le bêta-carotène et le lycopène sont des pigments liposolubles : sans graisse dans le repas, on en absorbe très peu. La cuisson casse les parois des cellules et les libère.",
+    partners: [{ re: join(GOOD_FAT, /oeuf/), label: "un filet d'huile d'olive ou de colza" }],
+    why: "Le bêta-carotène et le lycopène sont des pigments liposolubles : sans graisse dans le repas, on en absorbe très peu. Ajouter de l'avocat à une salade a multiplié leur absorption, et la tomate cuite avec de l'huile d'olive fait monter le lycopène sanguin. C'est l'absorption qui est démontrée, pas un effet direct sur l'inflammation.",
     tip: "Une cuillère d'huile d'olive ou de colza suffit, plutôt que du beurre. Pour la tomate, la cuisson avec l'huile d'olive fait le plus de différence.",
     evidence: "solide", source: "carotenoidFat",
   },
   {
     id: "fer-vitamine-c",
     title: "Fer végétal + vitamine C",
-    anchor: /lentille|pois chiche|haricot|tofu|epinard|quinoa|sarrasin|graines de courge/,
-    partners: [{ re: /citron|persil|poivron|kiwi|orange|brocoli|chou|fraise|tomate|coriandre/, label: "du citron, du persil, du poivron ou un kiwi en dessert" }],
-    why: "Le fer des végétaux est mal absorbé ; la vitamine C prise au même repas peut doubler ou tripler son absorption. Utile dans les MICI, où l'anémie par manque de fer est fréquente.",
-    tip: "Un filet de citron sur le plat, du persil frais ou un fruit riche en vitamine C au dessert.",
-    evidence: "solide", source: "ironVitC",
+    anchor: PLANT_IRON,
+    partners: [{ re: /citron(?!nelle)|poivron|kiwi|orange|brocoli|\bchou\b|choux de bruxelles|fraise|cassis|agrume|pamplemousse/, label: "du citron, du poivron cru ou un kiwi en dessert" }],
+    why: "Le fer des végétaux est mal absorbé. La vitamine C prise au même repas améliore nettement son absorption, surtout face aux phytates des légumineuses ; sur la durée, l'effet sur les réserves en fer reste modeste. Utile dans les MICI, où l'anémie par manque de fer est fréquente.",
+    tip: "Un filet de citron cru sur le plat, du poivron cru ou un kiwi au dessert. Une pincée de persil n'en apporte presque pas, et la cuisson en détruit une partie.",
+    evidence: "modérée", source: "ironVitC",
+  },
+  {
+    id: "fer-viande",
+    title: "Fer végétal + un peu de viande, de volaille ou de poisson",
+    anchor: PLANT_IRON,
+    partners: [{ re: /poulet|dinde|boeuf|veau|agneau|viande|poisson|sardine|maquereau|saumon|cabillaud|thon|truite/, label: "une petite portion de viande, de volaille ou de poisson" }],
+    why: "Au cours d'un même repas, la viande, la volaille et le poisson augmentent l'absorption du fer des végétaux (le « facteur viande »).",
+    tip: "Même une petite quantité suffit, par exemple quelques morceaux de poulet dans une salade de lentilles.",
+    suggestOnly: false, // signalée quand elle est présente, jamais proposée (pour ne pas pousser à ajouter de la viande)
+    evidence: "modérée", source: "meatFactor",
+  },
+  {
+    id: "trempage",
+    title: "Tremper, germer ou fermenter légumineuses et céréales",
+    anchor: /lentille|pois chiche|haricots? (blancs?|rouges?|noirs?|secs?|coco)|pois casses|quinoa|pain complet|avoine|riz complet/,
+    partners: [],
+    why: "Les phytates des légumineuses et des céréales complètes gênent l'absorption du fer et du zinc. Le trempage, la germination et la fermentation (pain au levain, tempeh) en éliminent une bonne partie.",
+    tip: "Faites tremper les légumineuses sèches une nuit et jetez l'eau ; préférez le pain au levain.",
+    evidence: "solide", source: "phytate",
   },
   {
     id: "cruciferes-moutarde",
     title: "Brocoli ou chou + graines de moutarde, roquette ou radis",
-    anchor: /brocoli|chou|choux de bruxelles/,
+    anchor: /brocoli|\bchou\b|choux de bruxelles|chou-fleur/,
     partners: [{ re: /moutarde|roquette|radis|cresson|raifort|wasabi/, label: "une pincée de graines ou de poudre de moutarde (ou un peu de roquette crue)" }],
-    why: "Le sulforaphane du brocoli se forme grâce à une enzyme que la cuisson et la surgélation détruisent. La moutarde, la roquette ou le radis crus en apportent et relancent sa production.",
+    why: "Le sulforaphane du brocoli se forme grâce à une enzyme que la cuisson et la surgélation détruisent. Dans un essai chez l'humain, ajouter 1 g de poudre de moutarde à du brocoli cuit a multiplié par quatre environ le sulforaphane absorbé. Roquette, radis et cresson apportent la même enzyme, mais n'ont pas été testés.",
     tip: "Cuisez le brocoli 3 à 4 minutes à la vapeur seulement, puis ajoutez la moutarde au moment de servir.",
     evidence: "modérée", source: "myrosinase", caution: { flare: "En poussée, les crucifères sont souvent mal tolérées : réservez cette association aux périodes calmes." },
   },
   {
     id: "ail-repos",
     title: "Ail haché, puis 10 minutes de repos avant cuisson",
-    anchor: /\bail\b|ail des ours|persillade|pistou/,
+    anchor: /\bail\b|persillade|pistou/,
     partners: [],
-    why: "En hachant l'ail, on déclenche la formation de l'allicine et de ses dérivés. Le cuire tout de suite arrête la réaction ; quelques minutes d'attente préservent ces composés.",
+    why: "En hachant l'ail, on déclenche la formation de l'allicine et de ses dérivés. Le cuire tout de suite détruit l'enzyme responsable ; une dizaine de minutes d'attente en préserve une partie. Ces résultats viennent d'études chez l'animal, sur d'autres effets que l'inflammation.",
     tip: "Hachez ou écrasez l'ail en premier, puis préparez le reste de la recette avant de le cuire.",
     evidence: "préliminaire", source: "garlic",
+    caution: { flare: "L'ail et l'oignon sont souvent mal tolérés en poussée ou en cas de ballonnements : adaptez selon votre tolérance." },
   },
   {
     id: "the-citron",
     title: "Thé vert + citron",
     anchor: /the vert|matcha/,
-    partners: [{ re: /citron|orange|agrume|pamplemousse/, label: "un trait de jus de citron" }],
-    why: "Les catéchines du thé vert sont fragiles pendant la digestion. Dans une étude in vitro, le jus d'agrume en a préservé beaucoup plus.",
-    tip: "Ajoutez le citron une fois le thé un peu refroidi.",
+    partners: [{ re: /citron(?!nelle)|orange|agrume|pamplemousse/, label: "un trait de jus de citron" }],
+    why: "Les catéchines du thé vert sont fragiles pendant la digestion. Dans une étude en laboratoire (digestion simulée), le jus d'agrume, surtout le citron, en a préservé beaucoup plus. L'effet dans le corps n'a pas été mesuré.",
+    tip: "Ajoutez un trait de citron dans la tasse.",
     evidence: "préliminaire", source: "teaCitrus",
   },
   {
@@ -85,51 +117,85 @@ export const SYNERGIES = [
     title: "Gingembre + curcuma",
     anchor: /gingembre/,
     partners: [{ re: /curcuma/, label: "une demi-cuillère de curcuma (avec du poivre)" }],
-    why: "Ce sont les deux épices les plus anti-inflammatoires du DII, et elles agissent sur des voies en partie différentes. L'effet combiné est surtout montré chez l'animal.",
+    why: "Ce sont deux épices étudiées pour leurs effets anti-inflammatoires, et toutes deux bien placées dans le DII. L'intérêt de les associer n'est montré que chez l'animal.",
     tip: "Râpez le gingembre frais et faites-le revenir avec le curcuma et le poivre.",
+    warning: "En compléments (pas en cuisine), le gingembre peut renforcer l'effet des anticoagulants.",
     evidence: "préliminaire", source: "gingerTurmeric", caution: { flare: "En poussée, allez-y doucement sur le gingembre, qui peut irriter." },
   },
   {
     id: "synbiotique",
     title: "Yaourt + fibres douces (avoine, banane, pomme cuite)",
     anchor: /yaourt|kefir|skyr/,
-    partners: [{ re: /avoine|banane|compote|pomme|poire|lin/, label: "des flocons d'avoine, une banane ou une compote" }],
-    why: "Les ferments du yaourt (probiotiques) profitent des fibres qui nourrissent le microbiote (prébiotiques). Cette combinaison est associée à une meilleure barrière intestinale ; les résultats sur l'inflammation sont encourageants mais variables.",
-    tip: "Choisissez un yaourt nature au lait entier ou demi-écrémé, sans sucre ni édulcorant.",
-    evidence: "modérée", source: "synbiotic",
-    caution: { lactose: "Avec une intolérance au lactose, préférez un yaourt sans lactose ou au soja.", lowIodine: "Laitage : à éviter pendant le régime pauvre en iode." },
+    partners: [{ re: /avoine|banane|compote|pomme|poire|\blin\b/, label: "des flocons d'avoine, une banane ou une compote" }],
+    why: "Les ferments du yaourt profitent des fibres qui nourrissent le microbiote. L'idée vient des « synbiotiques », mais les essais portent sur des compléments précis, pas sur ce mélange d'aliments, et leurs effets sur l'inflammation sont modestes et variables.",
+    tip: "Choisissez un yaourt nature, sans sucre ni édulcorant.",
+    evidence: "préliminaire", source: "synbiotic",
+    caution: {
+      mici: "Dans la maladie de Crohn, les probiotiques n'ont pas montré d'efficacité : c'est un bon aliment, pas un traitement.",
+      lactose: "Avec une intolérance au lactose, préférez un yaourt sans lactose ou au soja.",
+      lowIodine: "Laitage : à éviter pendant le régime pauvre en iode.",
+    },
   },
   {
     id: "lin-moulu",
     title: "Graines de lin moulues, pas entières",
     anchor: /\blin\b/,
     partners: [],
-    why: "Entières, les graines de lin traversent l'intestin sans être digérées. Moulues, elles libèrent leurs oméga-3 (acide alpha-linolénique).",
-    tip: "Moulez-les au moulin à café juste avant de les manger, ou achetez-les moulues et gardez-les au frais.",
-    evidence: "solide", source: "flaxGround", caution: { flare: "En poussée, évitez les graines, même moulues." },
+    why: "Dans un petit essai, le lin moulu a fait monter les oméga-3 végétaux (acide alpha-linolénique) dans le sang, pas les graines entières, qui traversent l'intestin sans être digérées. Le corps transforme peu ces oméga-3 végétaux en oméga-3 des poissons.",
+    tip: "Moulez-les juste avant de les manger, ou achetez-les moulues et gardez-les au frais. Buvez un verre d'eau avec.",
+    evidence: "modérée", source: "flaxGround",
+    caution: { mici: "En poussée ou en cas de sténose (rétrécissement de l'intestin dans la maladie de Crohn), évitez les graines, même moulues." },
   },
 ];
 
-// Associations qui freinent l'absorption : à espacer.
+// Associations qui freinent l'absorption ou posent un problème de sécurité.
 export const CONFLICTS = [
   {
     id: "the-fer",
-    title: "Thé ou café pendant un repas riche en fer végétal",
-    anchor: /lentille|pois chiche|haricot|tofu|epinard|quinoa/,
-    with: /\bthe\b|the vert|cafe|matcha/,
-    why: "Les tanins du thé et du café réduisent fortement l'absorption du fer des végétaux.",
-    tip: "Buvez-les au moins une heure après le repas.",
+    title: "Thé, café ou infusion pendant un repas riche en fer végétal",
+    anchor: join(PLANT_IRON, /epinard/),
+    with: join(/\bthe\b|the vert|matcha|tisane|infusion/, COFFEE),
+    why: "Les polyphénols du thé, du café et de beaucoup d'infusions réduisent fortement l'absorption du fer des végétaux pendant le repas. C'est surtout important si vous manquez de fer, ce qui est fréquent dans les MICI.",
+    tip: "Buvez-les plutôt à distance des repas : attendre une heure réduit l'effet sans le supprimer.",
     evidence: "solide", source: "teaIron",
   },
   {
+    id: "calcium-fer",
+    title: "Laitages au même repas qu'un plat riche en fer",
+    anchor: join(PLANT_IRON, /epinard|boudin|foie/),
+    with: /yaourt|fromage|\blait\b|skyr|kefir/,
+    why: "Le calcium réduit l'absorption du fer au cours d'un repas ; sur la durée, l'effet semble faible.",
+    tip: "Si vous manquez de fer, gardez les laitages pour un autre moment de la journée.",
+    evidence: "modérée", source: "calciumIron",
+  },
+  {
     id: "levothyrox",
-    title: "Lévothyroxine et soja, café, laitages, fibres ou fer",
-    anchor: /tofu|soja|edamame|cafe|yaourt|fromage|avoine|lin|lentille|pois chiche|epinard/,
+    title: "Lévothyroxine : café, soja, laitages, fibres",
+    anchor: join(/tofu|soja|edamame|yaourt|fromage|\blait\b|avoine|son d'avoine|\blin\b/, COFFEE),
     with: null,
     profile: "thyroid",
-    why: "Ces aliments peuvent réduire l'absorption de la lévothyroxine et faire varier votre TSH.",
-    tip: "Prenez le comprimé à jeun et gardez environ quatre heures d'écart avec ce repas, ou mangez-le à heure régulière pour que votre dose reste adaptée.",
-    evidence: "solide", source: "levoFood",
+    why: "Le café, le soja, les laitages et les fibres peuvent réduire l'absorption de la lévothyroxine et faire varier votre TSH. Les preuves sont limitées pour la plupart des aliments ; elles sont plus nettes pour le café et les compléments de calcium ou de fer.",
+    tip: "Comprimé à jeun, 30 à 60 minutes avant le petit-déjeuner (ou au coucher, 2 à 3 heures après le dernier repas). Café : 30 à 60 minutes après le comprimé. Compléments de calcium ou de fer, antiacides : 4 heures d'écart. Pour le soja, les laitages et les fibres, le plus important est de garder des habitudes régulières ; refaites contrôler la TSH si vous les changez.",
+    evidence: "modérée", source: "levoFood",
+  },
+  {
+    id: "pamplemousse",
+    title: "Pamplemousse et certains médicaments",
+    anchor: /pamplemousse/,
+    with: null,
+    why: "Le jus de pamplemousse augmente la quantité de certains médicaments dans le sang, dont le budésonide (utilisé dans les MICI), le tacrolimus, la ciclosporine et certaines statines.",
+    tip: "Si vous prenez l'un de ces médicaments, évitez le pamplemousse et demandez conseil à votre pharmacien.",
+    evidence: "solide", source: "grapefruit",
+  },
+  {
+    id: "alcool-methotrexate",
+    title: "Alcool et méthotrexate",
+    anchor: /\bvin\b|biere|alcool|cidre|aperitif/,
+    with: null,
+    profile: "ra",
+    why: "Le méthotrexate, souvent prescrit dans la polyarthrite, est toxique pour le foie ; l'alcool augmente ce risque.",
+    tip: "Limitez fortement l'alcool et suivez les consignes de votre rhumatologue.",
+    evidence: "solide", source: "mtxAlcohol",
   },
 ];
 
@@ -151,6 +217,8 @@ export function analyzeSynergies(text, profile = {}) {
     if (!s.anchor.test(text)) continue;
     const missing = s.partners.filter((p) => !p.re.test(text));
     const cautions = Object.entries(s.caution || {}).filter(([k]) => profile[k]).map(([, msg]) => msg);
+    if (s.warning) cautions.push(s.warning);
+    if (missing.length && s.suggestOnly === false) continue;
     (missing.length ? suggest : present).push({ ...s, missing, cautions });
   }
   const conflicts = CONFLICTS.filter((c) => c.anchor.test(text) && (c.with ? c.with.test(text) : true) && (!c.profile || profile[c.profile]));
