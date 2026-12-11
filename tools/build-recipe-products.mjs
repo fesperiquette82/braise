@@ -4,7 +4,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { INGREDIENTS } from "../js/recipes.js";
 import { FIELDS, productName } from "../js/off.js";
-import { scoreProduct } from "../js/scoring.js";
+import { scoreProduct, normalizeText } from "../js/scoring.js";
 import { slimProduct } from "../js/store.js";
 
 const OFF = "https://world.openfoodfacts.org";
@@ -22,13 +22,17 @@ async function search(tag) {
     categories_tags: tag, countries_tags: "en:france", fields: FIELDS, page_size: "60",
     sort_by: "unique_scans_n", lc: "fr",
   });
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`${OFF}/api/v2/search?${params}`, { headers: { "User-Agent": UA } });
-    if (res.ok) return res.json();
-    console.warn(`  ${tag}: HTTP ${res.status}, nouvel essai dans 20 s`);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const res = await fetch(`${OFF}/api/v2/search?${params}`, { headers: { "User-Agent": UA } });
+      if (res.ok) return res.json();
+      console.warn(`  ${tag}: HTTP ${res.status}, nouvel essai dans 20 s`);
+    } catch (e) {
+      console.warn(`  ${tag}: ${e.message}, nouvel essai dans 20 s`);
+    }
     await sleep(20000);
   }
-  return { products: [], count: 0 };
+  throw new Error(`Open Food Facts ne répond pas pour ${tag}`);
 }
 
 const out = { generatedAt: new Date().toISOString(), ingredients: {} };
@@ -37,8 +41,12 @@ for (const [key, ing] of Object.entries(INGREDIENTS)) {
   for (const tag of ing.tags) {
     const data = await search(tag);
     await sleep(6500);
-    const usable = (data.products || []).filter((p) => p.code && productName(p) !== `Produit ${p.code}`
-      && (p.nutriments && Object.keys(p.nutriments).length) && (p.ingredients_text_fr || p.ingredients_text));
+    const usable = (data.products || []).filter((p) => {
+      if (!p.code || productName(p) === `Produit ${p.code}`) return false;
+      if (!(p.nutriments && Object.keys(p.nutriments).length) || !(p.ingredients_text_fr || p.ingredients_text)) return false;
+      const name = normalizeText(productName(p));
+      return (!ing.name || ing.name.test(name)) && (!ing.exclude || !ing.exclude.test(name));
+    });
     console.log(`${key.padEnd(15)} ${tag.padEnd(40)} ${data.count ?? 0} produits, ${usable.length} exploitables`);
     if (usable.length >= 3) { chosen = { tag, products: usable }; break; }
   }
