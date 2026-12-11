@@ -139,8 +139,8 @@ export const INGREDIENT_RULES = [
   { id: "syrups", kind: "pro", delta: -4, source: "edip", label: "Sirops de sucre",
     re: /sirop de (glucose|fructose|mais|glucose-fructose)|glucose-fructose|fructose-glucose|dextrose|high fructose|isoglucose/,
     why: "Sucres rapides ajoutés, typiques des produits ultra-transformés." },
-  { id: "refined-flour", kind: "pro", delta: -3, source: "edip", label: "Farine raffinée",
-    re: /farine de (ble|froment)(?! complete| integrale| semi-complete)|wheat flour(?! whole)/,
+  { id: "refined-flour", kind: "pro", delta: -3, source: "edip", label: "Céréales raffinées",
+    re: /(farine|semoule) de (ble|froment)( dur)?(?! complete?| integrale?| semi-complete?)|riz blanc|wheat flour(?! whole)|durum wheat semolina(?! whole)/,
     why: "Céréales raffinées : groupe pro-inflammatoire de l'EDIP." },
   // Anti-inflammatoires
   { id: "whole-grain", kind: "anti", delta: 5, source: "dii", label: "Céréales complètes",
