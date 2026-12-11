@@ -7,6 +7,7 @@ import {
   ADDITIVES_CAP, INGREDIENTS_PRO_CAP, INGREDIENTS_ANTI_CAP,
 } from "./rules.js";
 import { DII, EDIP } from "./reference.js";
+import { RECIPES, INGREDIENTS } from "./recipes.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -15,6 +16,7 @@ const fmtDelta = (d) => (d > 0 ? "+" : "−") + String(Math.abs(Math.round(d * 1
 const views = {
   scan: $("#view-scan"), product: $("#view-product"), basket: $("#view-basket"),
   list: $("#view-list"), about: $("#view-about"), profile: $("#view-profile"),
+  recipes: $("#view-recipes"), recipe: $("#view-recipe"),
 };
 
 // ---------- Profil de santé ----------
@@ -501,6 +503,162 @@ function renderAbout() {
       Vos données (panier, historique) restent sur cet appareil.</p>`;
 }
 
+// ---------- Recettes ----------
+
+let recipeData = null;
+let recipeFilter = "profile";
+const CHOICES_KEY = "braise.recipeChoices.v1";
+const readChoices = () => { try { return JSON.parse(localStorage.getItem(CHOICES_KEY)) || {}; } catch { return {}; } };
+
+async function loadRecipeData() {
+  if (recipeData) return recipeData;
+  const res = await fetch("data/recipe-products.json");
+  if (!res.ok) throw new Error("recettes");
+  recipeData = await res.json();
+  return recipeData;
+}
+
+/** Produits candidats d'un ingrédient, classés selon le profil actuel. */
+function candidates(key) {
+  const ing = recipeData?.ingredients?.[key];
+  if (!ing) return [];
+  return ing.products
+    .map((p) => { const r = scoreProduct(p, profile); return { p, score: r.score, factors: r.factors }; })
+    .filter((c) => typeof c.score === "number")
+    .sort((a, b) => b.score - a.score);
+}
+
+function selectedFor(key) {
+  const list = candidates(key);
+  const code = readChoices()[key];
+  return list.find((c) => c.p.code === code) || list[0] || null;
+}
+
+function recipeCompat(r) {
+  const issues = [];
+  if (profile.flare && !r.flare) issues.push("Riche en fibres ou en crudités : à éviter en poussée.");
+  if (profile.lowIodine && !r.lowIodine) issues.push("Contient des sources d'iode (laitage, œuf ou produit de la mer).");
+  return issues;
+}
+
+function recipeScore(r) {
+  const scores = r.items.filter((i) => i.key).map((i) => selectedFor(i.key)?.score).filter((x) => typeof x === "number");
+  return scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+}
+
+const badges = (r) => [
+  r.flare ? `<span class="tag anti">Compatible poussée</span>` : "",
+  r.lowIodine ? `<span class="tag info">Pauvre en iode</span>` : "",
+].join(" ");
+
+async function renderRecipes() {
+  const v = views.recipes;
+  v.innerHTML = `<h1>Recettes</h1><p><span class="spinner"></span> Chargement…</p>`;
+  try { await loadRecipeData(); } catch {
+    v.innerHTML = `<h1>Recettes</h1><div class="note">Impossible de charger les recettes. Vérifiez votre connexion.</div>`;
+    return;
+  }
+  const list = RECIPES
+    .map((r) => ({ r, score: recipeScore(r), issues: recipeCompat(r) }))
+    .filter((x) => recipeFilter === "all" || x.issues.length === 0)
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const hidden = RECIPES.length - list.length;
+  v.innerHTML = `
+    <h1>Recettes</h1>
+    <p class="muted small">Chaque ingrédient emballé est un vrai produit, avec son code-barres, choisi parmi les mieux notés pour votre profil (<a href="#/profil">${esc(profileSummary(profile))}</a>).</p>
+    <div class="chips" role="group" aria-label="Filtrer les recettes">
+      <button class="chip" data-f="profile" aria-pressed="${recipeFilter === "profile"}">Adaptées à mon profil</button>
+      <button class="chip" data-f="all" aria-pressed="${recipeFilter === "all"}">Toutes (${RECIPES.length})</button>
+    </div>
+    <ul class="items">${list.map(({ r, score, issues }) => `
+      <li class="item recipe-item">
+        <a href="#/r/${r.id}" class="item-link">
+          <span class="item-main">
+            <span class="item-name">${esc(r.title)}</span>
+            <span class="item-sub">${r.time} min · ${r.servings} pers. ${issues.length ? "· ⚠ peu adaptée à votre profil" : ""}</span>
+            <span class="recipe-badges">${badges(r)}</span>
+          </span>
+        </a>
+        ${pill(score)}
+      </li>`).join("")}</ul>
+    ${hidden ? `<p class="muted small">${hidden} recette${hidden > 1 ? "s" : ""} masquée${hidden > 1 ? "s" : ""} car peu adaptée${hidden > 1 ? "s" : ""} à votre profil.</p>` : ""}
+    <p class="muted small">Produits présélectionnés dans Open Food Facts le ${new Date(recipeData.generatedAt).toLocaleDateString("fr-FR")}. Le score d'une recette est la moyenne de ses produits emballés.</p>`;
+  v.querySelectorAll(".chip").forEach((c) => { c.onclick = () => { recipeFilter = c.dataset.f; renderRecipes(); }; });
+}
+
+async function renderRecipe(id) {
+  const v = views.recipe;
+  const r = RECIPES.find((x) => x.id === id);
+  if (!r) { v.innerHTML = `<a href="#/recettes" class="back">← Recettes</a><p>Recette introuvable.</p>`; return; }
+  try { await loadRecipeData(); } catch {
+    v.innerHTML = `<a href="#/recettes" class="back">← Recettes</a><div class="note">Impossible de charger les produits.</div>`;
+    return;
+  }
+  const issues = recipeCompat(r);
+  const score = recipeScore(r);
+  const packaged = r.items.filter((i) => i.key).map((i) => ({ i, sel: selectedFor(i.key), all: candidates(i.key) }));
+
+  v.innerHTML = `
+    <a href="#/recettes" class="back">← Recettes</a>
+    <h1>${esc(r.title)}</h1>
+    <p class="muted small">${r.time} min · ${r.servings} personne${r.servings > 1 ? "s" : ""} ${badges(r)}</p>
+    <div class="score-card">
+      ${gauge(score)}
+      <div>
+        <p class="grade-label" style="color:${score !== null ? gradeFor(score).color : "inherit"}">${score !== null ? esc(gradeFor(score).label) : "Score indisponible"}</p>
+        <p class="muted small" style="margin:.25rem 0 0">${esc(r.intro)}</p>
+      </div>
+    </div>
+    ${issues.length ? `<div class="note"><strong>Attention pour votre profil :</strong> ${issues.map(esc).join(" ")}</div>` : ""}
+    <h2>Ingrédients</h2>
+    <ul class="ingredients">
+      ${r.items.map((i) => {
+        if (!i.key) return `<li class="ing fresh"><div><strong>${esc(i.fresh)}</strong> <span class="muted">· ${esc(i.qty)}</span>
+          ${i.note ? `<div class="muted small">${esc(i.note)}</div>` : ""}</div><span class="tag fresh-tag">Produit frais</span></li>`;
+        const { sel, all } = packaged.find((x) => x.i === i);
+        const label = INGREDIENTS[i.key]?.label || i.key;
+        if (!sel) return `<li class="ing"><div><strong>${esc(label)}</strong> <span class="muted">· ${esc(i.qty)}</span>
+          <div class="muted small">Aucun produit trouvé dans Open Food Facts.</div></div></li>`;
+        return `<li class="ing">
+          ${sel.p.image ? `<img class="item-thumb" src="${esc(sel.p.image)}" alt="" loading="lazy">` : `<span class="item-thumb"></span>`}
+          <div class="ing-main">
+            <strong>${esc(label)}</strong> <span class="muted">· ${esc(i.qty)}</span>
+            <a class="ing-product" href="#/p/${esc(sel.p.code)}">${esc(sel.p.name)}${sel.p.brand ? " — " + esc(sel.p.brand) : ""}${sel.p.quantity ? " (" + esc(sel.p.quantity) + ")" : ""}</a>
+            <span class="barcode">Code-barres ${esc(sel.p.code)}</span>
+            ${all.length > 1 ? `<select data-key="${esc(i.key)}" aria-label="Choisir un autre produit pour ${esc(label)}">
+              ${all.map((c) => `<option value="${esc(c.p.code)}" ${c.p.code === sel.p.code ? "selected" : ""}>${c.score} · ${esc(c.p.name)}${c.p.brand ? " — " + esc(c.p.brand) : ""}</option>`).join("")}
+            </select>` : ""}
+          </div>
+          ${pill(sel.score)}
+        </li>`;
+      }).join("")}
+    </ul>
+    <div class="actions"><button class="btn btn-primary" id="btn-recipe-basket" ${packaged.some((x) => x.sel) ? "" : "disabled"}>Ajouter les ${packaged.filter((x) => x.sel).length} produits au panier</button></div>
+    <h2>Préparation</h2>
+    <ol class="steps">${r.steps.map((st) => `<li>${esc(st)}</li>`).join("")}</ol>
+    <p class="muted small">Les produits proposés sont les mieux notés pour votre profil parmi les plus vendus en France ; vous pouvez en choisir un autre dans la liste. Recette indicative, pas un avis médical.</p>`;
+
+  v.querySelectorAll("select[data-key]").forEach((sel) => {
+    sel.onchange = () => {
+      const c = readChoices();
+      c[sel.dataset.key] = sel.value;
+      localStorage.setItem(CHOICES_KEY, JSON.stringify(c));
+      renderRecipe(id);
+    };
+  });
+  $("#btn-recipe-basket", v).onclick = () => {
+    let n = 0;
+    for (const { sel } of packaged) {
+      if (!sel) continue;
+      basket.add({ product: sel.p, code: sel.p.code, name: sel.p.name, brand: sel.p.brand, image: sel.p.image,
+        score: sel.score, factors: sel.factors });
+      n++;
+    }
+    updateBadge();
+    toast(`${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} au panier`);
+  };
+}
+
 // ---------- Mon profil ----------
 
 function renderProfile() {
@@ -562,10 +720,12 @@ function route() {
   else if (h === "#/liste") name = "list";
   else if (h === "#/methode") name = "about";
   else if (h === "#/profil") name = "profile";
+  else if (h === "#/recettes") name = "recipes";
+  else if (h.startsWith("#/r/")) name = "recipe";
 
   if (name !== "scan" && scanner.running) scanner.stop();
   for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
-  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about", profile: null }[name];
+  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about", profile: null, recipes: "recipes", recipe: "recipes" }[name];
   document.querySelectorAll(".tabbar a").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -577,6 +737,8 @@ function route() {
   if (name === "list") renderList();
   if (name === "about") renderAbout();
   if (name === "profile") renderProfile();
+  if (name === "recipes") renderRecipes();
+  if (name === "recipe") renderRecipe(h.slice(4));
   window.scrollTo(0, 0);
 }
 

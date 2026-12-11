@@ -132,6 +132,19 @@ await shot("7-scanner-poussee");
 await page.uncheck("#flare-card input");
 assert.doesNotMatch(await page.textContent("#profile-chip"), /poussée/);
 
+// Recettes (données réelles présélectionnées)
+await page.goto(base + "#/recettes");
+await page.waitForSelector("#view-recipes .recipe-item");
+await shot("8-recettes");
+await page.click('.chip[data-f="all"]');
+await page.goto(base + "#/r/riz-poulet-courgettes");
+await page.waitForSelector("#view-recipe .ing .barcode");
+assert.match(await page.textContent("#view-recipe"), /Code-barres \d{8,}/);
+await shot("9-recette");
+const before = Number(await page.textContent("#basket-badge") || 0);
+await page.click("#btn-recipe-basket");
+assert.ok(Number(await page.textContent("#basket-badge")) > before);
+
 // Historique
 await page.goto(base + "#/scan");
 assert.ok((await page.$$("#history .item")).length >= 4);
