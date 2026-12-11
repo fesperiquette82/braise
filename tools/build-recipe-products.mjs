@@ -66,7 +66,7 @@ for (const [key, ing] of Object.entries(INGREDIENTS)) {
     tag: chosen.tag,
     products: [...keep.values()].map((p) => ({
       ...slimProduct(p),
-      name: productName(p),
+      name: productName(p).replace(/\\'/g, "'"),
       brand: (p.brands || "").split(",")[0].trim(),
       quantity: p.quantity || "",
       image: p.image_front_small_url || "",

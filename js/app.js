@@ -622,7 +622,7 @@ async function renderRecipe(id) {
         return `<li class="ing">
           ${sel.p.image ? `<img class="item-thumb" src="${esc(sel.p.image)}" alt="" loading="lazy">` : `<span class="item-thumb"></span>`}
           <div class="ing-main">
-            <strong>${esc(label)}</strong> <span class="muted">· ${esc(i.qty)}</span>
+            <div><strong>${esc(label)}</strong> <span class="muted">· ${esc(i.qty)}</span></div>
             <a class="ing-product" href="#/p/${esc(sel.p.code)}">${esc(sel.p.name)}${sel.p.brand ? " — " + esc(sel.p.brand) : ""}${sel.p.quantity ? " (" + esc(sel.p.quantity) + ")" : ""}</a>
             <span class="barcode">Code-barres ${esc(sel.p.code)}</span>
             ${all.length > 1 ? `<select data-key="${esc(i.key)}" aria-label="Choisir un autre produit pour ${esc(label)}">

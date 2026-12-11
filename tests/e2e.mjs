@@ -136,7 +136,7 @@ assert.doesNotMatch(await page.textContent("#profile-chip"), /poussée/);
 await page.goto(base + "#/recettes");
 await page.waitForSelector("#view-recipes .recipe-item");
 await shot("8-recettes");
-await page.click('.chip[data-f="all"]');
+await page.click('#view-recipes .chip[data-f="all"]');
 await page.goto(base + "#/r/riz-poulet-courgettes");
 await page.waitForSelector("#view-recipe .ing .barcode");
 assert.match(await page.textContent("#view-recipe"), /Code-barres \d{8,}/);

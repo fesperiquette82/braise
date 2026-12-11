@@ -226,11 +226,11 @@ input[type="search"], #manual-code {
 .tag.info { background: #d0ebff; color: #1864ab; }
 .tag.fresh-tag { background: #f1e7de; color: var(--ink-2); }
 .ingredients { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
-.ing { display: flex; align-items: center; gap: .75rem; background: var(--surface); border-radius: 14px; padding: .65rem .75rem; box-shadow: var(--shadow); }
+.ing { min-width: 0; display: flex; align-items: center; gap: .75rem; background: var(--surface); border-radius: 14px; padding: .65rem .75rem; box-shadow: var(--shadow); }
 .ing.fresh { justify-content: space-between; background: #fbf8f4; box-shadow: none; border: 1px dashed var(--line); }
 .ing-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
-.ing-product { font-size: .875rem; font-weight: 600; color: var(--ink); }
+.ing-product { font-size: .875rem; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .barcode { font-size: .75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.ing select { margin-top: .3rem; font: inherit; font-size: .8rem; padding: .35rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); max-width: 100%; }
+.ing select { margin-top: .3rem; font: inherit; font-size: .8rem; padding: .35rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); width: 100%; min-width: 0; text-overflow: ellipsis; }
 .steps { padding-left: 1.3rem; }
 .steps li { margin-bottom: .5rem; line-height: 1.5; }
