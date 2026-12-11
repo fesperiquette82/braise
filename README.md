@@ -1,5 +1,7 @@
 # Douce Assiette
 
+En ligne : https://douce-assiette.onrender.com
+
 Scanner de courses qui mesure la **charge inflammatoire** des produits alimentaires et de tout le panier.
 
 - Scan du code-barres par la caméra (lecteur intégré du navigateur, ou ZXing en secours) ou saisie manuelle.
