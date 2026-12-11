@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Braise · charge inflammatoire de vos courses</title>
+  <meta name="description" content="Scannez vos produits et mesurez la charge inflammatoire de votre panier de courses.">
+  <meta name="theme-color" content="#1f1a17">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/scan" class="brand" aria-label="Braise, accueil">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <span>Braise</span>
+    </a>
+    <span class="tagline">la charge inflammatoire de vos courses</span>
+  </header>
+
+  <main id="app" tabindex="-1">
+    <!-- Scanner -->
+    <section id="view-scan" class="view" hidden>
+      <h1>Scanner un produit</h1>
+      <div class="scanner">
+        <video id="video" playsinline muted></video>
+        <div class="scanner-frame" aria-hidden="true"></div>
+        <div id="scanner-idle" class="scanner-idle">
+          <button id="btn-camera" class="btn btn-primary btn-lg">Ouvrir la caméra</button>
+          <p class="muted small">Visez le code-barres du produit.</p>
+        </div>
+        <button id="btn-stop" class="btn btn-ghost scanner-stop" hidden>Arrêter</button>
+      </div>
+      <form id="manual-form" class="manual" autocomplete="off">
+        <label for="manual-code">Ou tapez le code-barres</label>
+        <div class="row">
+          <input id="manual-code" inputmode="numeric" pattern="[0-9 ]*" placeholder="ex. 3017620422003" required>
+          <button class="btn btn-primary" type="submit">Voir</button>
+        </div>
+      </form>
+      <p id="scan-status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="section-head">
+        <h2>Derniers produits</h2>
+        <button id="btn-clear-history" class="link small" hidden>Effacer</button>
+      </div>
+      <ul id="history" class="items"></ul>
+      <p id="history-empty" class="muted small">Les produits que vous scannez apparaîtront ici.</p>
+    </section>
+
+    <!-- Fiche produit -->
+    <section id="view-product" class="view" hidden></section>
+
+    <!-- Panier -->
+    <section id="view-basket" class="view" hidden></section>
+
+    <!-- Liste de référence -->
+    <section id="view-list" class="view" hidden></section>
+
+    <!-- Méthode -->
+    <section id="view-about" class="view" hidden></section>
+  </main>
+
+  <nav class="tabbar" aria-label="Navigation">
+    <a href="#/scan" data-tab="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>Scanner</span></a>
+    <a href="#/panier" data-tab="basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h11L21 7H6.2M9 20h.01M17 20h.01"/></svg><span>Panier</span><b id="basket-badge" class="badge" hidden></b></a>
+    <a href="#/liste" data-tab="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Liste</span></a>
+    <a href="#/methode" data-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span>Méthode</span></a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

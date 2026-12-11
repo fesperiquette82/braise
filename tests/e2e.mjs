@@ -1,0 +1,122 @@
+// Test de bout en bout : sert l'application, simule Open Food Facts, parcourt les écrans.
+// Lancement : node tests/e2e.mjs [dossier-captures]
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { PRODUCTS } from "./fixtures.js";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const shots = process.argv[2];
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+  ".png": "image/png", ".webmanifest": "application/manifest+json" };
+
+const server = createServer(async (req, res) => {
+  let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (p === "/") p = "/index.html";
+  try {
+    const body = await readFile(join(root, p));
+    res.writeHead(200, { "Content-Type": types[extname(p)] || "application/octet-stream" });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((r) => server.listen(0, r));
+const base = `http://localhost:${server.address().port}/`;
+
+const byCode = Object.fromEntries(Object.values(PRODUCTS).map((p) => [p.code, p]));
+const errors = [];
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1 });
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+
+let searches = 0;
+await page.route("https://world.openfoodfacts.org/**", (route) => {
+  const url = new URL(route.request().url());
+  const m = url.pathname.match(/\/api\/v2\/product\/(\d+)\.json/);
+  if (m) {
+    const p = byCode[m[1]];
+    return route.fulfill({ json: p ? { status: 1, product: p } : { status: 0 }, headers: { "Access-Control-Allow-Origin": "*" } });
+  }
+  if (url.pathname === "/api/v2/search") {
+    searches++;
+    const cat = url.searchParams.get("categories_tags");
+    const products = Object.values(PRODUCTS).filter((p) => (p.categories_tags || []).includes(cat));
+    // Ajoute une alternative mieux notée dans la catégorie des pâtes à tartiner
+    if (cat === "en:cocoa-and-hazelnuts-spreads") products.push({
+      code: "3000000000099", product_name: "Purée de noisettes complète",
+      categories_tags: ["en:spreads", "en:cocoa-and-hazelnuts-spreads"], nova_group: 1, additives_tags: [],
+      ingredients_text_fr: "Noisettes.", nutriments: { "energy-kcal_100g": 640, "fat_100g": 60, "saturated-fat_100g": 4.5, "sugars_100g": 4, "fiber_100g": 9, "salt_100g": 0 },
+    });
+    return route.fulfill({ json: { products }, headers: { "Access-Control-Allow-Origin": "*" } });
+  }
+  return route.fulfill({ status: 404 });
+});
+
+const shot = async (name) => { if (shots) await page.screenshot({ path: join(shots, name + ".png"), fullPage: true }); };
+
+await page.goto(base);
+await page.waitForSelector("#view-scan:not([hidden])");
+await shot("1-scanner");
+
+// Saisie manuelle → fiche produit
+for (const code of [PRODUCTS.spread.code]) {
+  await page.fill("#manual-code", code);
+  await page.click("#manual-form button[type=submit]");
+  await page.waitForSelector("#view-product .score-card");
+}
+const label = await page.textContent("#view-product .grade-label");
+assert.match(label, /très élevée/);
+await page.click("#btn-add");
+await page.click("#btn-alt");
+await page.waitForSelector("#alternatives .item");
+assert.match(await page.textContent("#alternatives"), /Purée de noisettes/);
+await shot("2-produit");
+
+// Ajoute d'autres produits via l'URL
+for (const p of [PRODUCTS.lentils, PRODUCTS.ham, PRODUCTS.oats]) {
+  await page.goto(base + "#/p/" + p.code);
+  await page.waitForSelector(`#view-product .hero >> text=${p.product_name}`);
+  await page.click("#btn-add");
+}
+await page.click("#btn-add"); // avoine x2
+
+// Produit inconnu
+await page.goto(base + "#/p/1234567890123");
+await page.waitForSelector("text=Produit introuvable");
+
+// Panier
+await page.goto(base + "#/panier");
+await page.waitForSelector(".basket-summary");
+assert.equal(await page.textContent("#basket-badge"), "5");
+const items = await page.$$("#basket-items .item");
+assert.equal(items.length, 4);
+await shot("3-panier");
+await page.click('#basket-items [data-code="3000000000003"] button[data-act="dec"]');
+assert.equal((await page.$$("#basket-items .item")).length, 3);
+
+// Liste
+await page.goto(base + "#/liste");
+await page.waitForSelector(".dii li");
+await shot("4-liste");
+await page.fill("#list-q", "E471");
+assert.match(await page.textContent("#view-list"), /Mono- et diglycérides/);
+await page.click('.chip[data-f="anti"]');
+await page.fill("#list-q", "");
+
+// Méthode
+await page.goto(base + "#/methode");
+await page.waitForSelector("text=Comment le score est calculé");
+
+// Historique
+await page.goto(base + "#/scan");
+assert.ok((await page.$$("#history .item")).length >= 4);
+
+await browser.close();
+server.close();
+assert.deepEqual(errors, [], "erreurs dans la console : " + errors.join(" | "));
+console.log(`e2e ok (${searches} recherche(s) simulée(s))`);

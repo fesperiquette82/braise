@@ -1,0 +1,514 @@
+import { scoreProduct, scoreBasket, gradeFor } from "./scoring.js";
+import { fetchProduct, searchCategory, mostSpecificCategory, productName, cleanBarcode, OffError, OFF_BASE } from "./off.js";
+import { basket, history, snapshot } from "./store.js";
+import {
+  SOURCES, GRADES, ADDITIVE_RULES, INGREDIENT_RULES, NUTRIENT_RULES, NOVA_RULES, BASE_SCORE,
+  ADDITIVES_CAP, INGREDIENTS_PRO_CAP, INGREDIENTS_ANTI_CAP,
+} from "./rules.js";
+import { DII, EDIP } from "./reference.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDelta = (d) => (d > 0 ? "+" : "−") + String(Math.abs(Math.round(d * 10) / 10)).replace(".", ",");
+
+const views = {
+  scan: $("#view-scan"), product: $("#view-product"), basket: $("#view-basket"),
+  list: $("#view-list"), about: $("#view-about"),
+};
+
+// ---------- Petits composants ----------
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.hidden = true; }, 2200);
+}
+
+function pill(score) {
+  if (typeof score !== "number") return `<span class="pill none" title="Données insuffisantes">?</span>`;
+  const g = gradeFor(score);
+  return `<span class="pill" style="background:${g.color}" title="${esc(g.label)}">${score}</span>`;
+}
+
+function gauge(score, { size = 104, dark = false } = {}) {
+  const r = 42, c = 2 * Math.PI * r;
+  const g = gradeFor(score);
+  const pct = typeof score === "number" ? score / 100 : 0;
+  const color = g ? g.color : "#b8aea5";
+  return `<svg class="gauge" viewBox="0 0 100 100" width="${size}" height="${size}" role="img"
+      aria-label="${typeof score === "number" ? `Score ${score} sur 100` : "Score indisponible"}">
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="${dark ? "#3a322d" : "#f1e7de"}" stroke-width="10"/>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${c * pct} ${c}" transform="rotate(-90 50 50)"/>
+    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="28"
+      fill="${dark ? "#fff" : "#1f1a17"}">${typeof score === "number" ? score : "?"}</text>
+    <text x="50" y="72" text-anchor="middle" font-size="10" fill="${dark ? "#d9cfc6" : "#5c534c"}">/ 100</text>
+  </svg>`;
+}
+
+function sourceLink(id) {
+  const s = SOURCES[id];
+  return s ? `<a class="src" href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a>` : "";
+}
+
+function itemRow(i, { withQty = false } = {}) {
+  const sub = i.brand;
+  return `<li class="item" data-code="${esc(i.code)}">
+    <a href="#/p/${esc(i.code)}" class="item-link">
+      ${i.image ? `<img class="item-thumb" src="${esc(i.image)}" alt="" loading="lazy">` : `<span class="item-thumb"></span>`}
+      <span class="item-main"><span class="item-name">${esc(i.name)}</span><span class="item-sub">${esc(sub || i.code)}</span></span>
+    </a>
+    ${withQty ? `<span class="qty">
+        <button data-act="dec" aria-label="Retirer un ${esc(i.name)}">−</button>
+        <span>${i.qty}</span>
+        <button data-act="inc" aria-label="Ajouter un ${esc(i.name)}">+</button>
+      </span>` : ""}
+    ${pill(i.score)}
+  </li>`;
+}
+
+function updateBadge() {
+  const n = basket.all().reduce((s, i) => s + (i.qty || 1), 0);
+  const b = $("#basket-badge");
+  b.textContent = n;
+  b.hidden = n === 0;
+}
+
+// ---------- Scanner ----------
+
+const scanner = {
+  stream: null, detector: null, zxing: null, running: false, lastCode: null,
+
+  async start() {
+    const status = $("#scan-status");
+    status.className = "status";
+    status.textContent = "";
+    if (!navigator.mediaDevices?.getUserMedia) {
+      status.className = "status error";
+      status.textContent = "La caméra n'est pas disponible ici : tapez le code-barres.";
+      return;
+    }
+    const video = $("#video");
+    $("#scanner-idle").hidden = true;
+    $("#btn-stop").hidden = false;
+    $(".scanner").classList.add("on");
+    this.running = true;
+    this.lastCode = null;
+
+    try {
+      if ("BarcodeDetector" in window) {
+        const formats = await BarcodeDetector.getSupportedFormats();
+        const wanted = ["ean_13", "ean_8", "upc_a", "upc_e"].filter((f) => formats.includes(f));
+        if (wanted.length) this.detector = new BarcodeDetector({ formats: wanted });
+      }
+      if (this.detector) {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+        });
+        video.srcObject = this.stream;
+        await video.play();
+        this.loop();
+      } else {
+        await loadScript("vendor/zxing.min.js");
+        const hints = new Map();
+        const Z = window.ZXing;
+        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+        this.zxing = new Z.BrowserMultiFormatReader(hints, 300);
+        await this.zxing.decodeFromConstraints(
+          { video: { facingMode: { ideal: "environment" } }, audio: false }, video,
+          (result) => { if (result) this.found(result.getText()); },
+        );
+      }
+    } catch (e) {
+      this.stop();
+      status.className = "status error";
+      status.textContent = e && e.name === "NotAllowedError"
+        ? "Accès à la caméra refusé. Autorisez-le dans le navigateur, ou tapez le code-barres."
+        : "Impossible d'ouvrir la caméra. Tapez le code-barres.";
+    }
+  },
+
+  async loop() {
+    if (!this.running || !this.detector) return;
+    const video = $("#video");
+    try {
+      if (video.readyState >= 2) {
+        const codes = await this.detector.detect(video);
+        if (codes.length) { this.found(codes[0].rawValue); return; }
+      }
+    } catch { /* image pas prête */ }
+    setTimeout(() => this.loop(), 180);
+  },
+
+  found(code) {
+    const c = cleanBarcode(code);
+    if (!c || c === this.lastCode) return;
+    this.lastCode = c;
+    if (navigator.vibrate) navigator.vibrate(60);
+    this.stop();
+    location.hash = `#/p/${c}`;
+  },
+
+  stop() {
+    this.running = false;
+    if (this.zxing) { try { this.zxing.reset(); } catch { /* déjà arrêté */ } this.zxing = null; }
+    if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; }
+    const video = $("#video");
+    video.srcObject = null;
+    $("#scanner-idle").hidden = false;
+    $("#btn-stop").hidden = true;
+    $(".scanner").classList.remove("on");
+  },
+};
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("load " + src));
+    document.head.appendChild(s);
+  });
+}
+
+function renderScan() {
+  const items = history.all();
+  $("#history").innerHTML = items.map((i) => itemRow(i)).join("");
+  $("#history-empty").hidden = items.length > 0;
+  $("#btn-clear-history").hidden = items.length === 0;
+}
+
+// ---------- Fiche produit ----------
+
+let current = null; // { product, result, item }
+
+async function renderProduct(code) {
+  const v = views.product;
+  v.innerHTML = `<a href="#/scan" class="back">← Retour</a><p><span class="spinner"></span> Recherche du produit ${esc(code)}…</p>`;
+  let product;
+  try {
+    product = await fetchProduct(code);
+  } catch (e) {
+    v.innerHTML = `<a href="#/scan" class="back">← Retour</a>
+      <div class="empty"><h1>Oups</h1><p>${esc(e instanceof OffError ? e.message : "Erreur inattendue.")}</p>
+      <button class="btn btn-primary" id="retry">Réessayer</button></div>`;
+    $("#retry", v).onclick = () => renderProduct(code);
+    return;
+  }
+  if (location.hash !== `#/p/${code}`) return; // l'utilisateur est parti ailleurs
+
+  if (!product) {
+    v.innerHTML = `<a href="#/scan" class="back">← Retour</a>
+      <div class="empty"><h1>Produit introuvable</h1>
+      <p>Le code ${esc(code)} n'est pas dans Open Food Facts. Vous pouvez l'y ajouter avec l'application Open Food Facts : il sera ensuite noté ici.</p>
+      <a class="btn btn-primary" href="#/scan">Scanner un autre produit</a></div>`;
+    return;
+  }
+
+  const name = productName(product);
+  const result = scoreProduct(product);
+  const item = snapshot(product, result, name);
+  current = { product, result, item };
+  history.push(item);
+
+  const pro = result.factors.filter((f) => f.kind === "pro");
+  const anti = result.factors.filter((f) => f.kind === "anti");
+  const g = result.grade;
+  const factorList = (list) => `<ul class="factors">${list.map((f) => `
+      <li class="factor ${f.kind}">
+        <div class="factor-head"><span>${esc(f.label)}</span><span class="delta">${fmtDelta(f.delta)}</span></div>
+        <p>${esc(f.detail)}</p>
+        <p>${esc(f.why)}</p>
+        ${sourceLink(f.source)}
+      </li>`).join("")}</ul>`;
+
+  const conf = { high: "Données complètes.", medium: "Quelques données manquent : score indicatif.",
+    low: "Beaucoup de données manquent : score peu fiable.", none: "" }[result.confidence];
+
+  v.innerHTML = `
+    <a href="#/scan" class="back">← Retour</a>
+    <div class="hero">
+      ${product.image_front_small_url ? `<img class="hero-img" src="${esc(product.image_front_url || product.image_front_small_url)}" alt="">` : ""}
+      <div>
+        <h1>${esc(name)}</h1>
+        <div class="muted small">${esc([product.brands, product.quantity].filter(Boolean).join(" · "))}</div>
+        <div class="muted small">${esc(product.code)}</div>
+      </div>
+    </div>
+    <div class="score-card">
+      ${gauge(result.score)}
+      <div>
+        <p class="grade-label" style="color:${g ? g.color : "inherit"}">${g ? esc(g.label) : "Données insuffisantes"}</p>
+        <p class="muted small" style="margin:.25rem 0 0">${g ? "Score de 0 (très inflammatoire) à 100 (très faible charge)." : "Ni ingrédients ni valeurs nutritionnelles dans Open Food Facts."} ${esc(conf)}</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-add" ${result.score === null ? "disabled" : ""}>Ajouter au panier</button>
+      <button class="btn" id="btn-alt">Trouver mieux</button>
+    </div>
+    <div id="alternatives"></div>
+    ${pro.length ? `<h2>Ce qui charge (${pro.length})</h2>${factorList(pro)}` : ""}
+    ${anti.length ? `<h2>Ce qui protège (${anti.length})</h2>${factorList(anti)}` : ""}
+    ${result.score !== null && !pro.length && !anti.length ? `<p class="muted">Aucun facteur marquant : le produit reste au score de départ.</p>` : ""}
+    ${result.missing.length ? `<div class="note"><strong>Données manquantes :</strong> ${esc(result.missing.join(", "))}.
+      <p>Vous pouvez les compléter sur <a href="${OFF_BASE}/product/${esc(product.code)}" target="_blank" rel="noopener">la fiche Open Food Facts</a>.</p></div>` : ""}
+    <p class="muted small">Données : <a href="${OFF_BASE}/product/${esc(product.code)}" target="_blank" rel="noopener">Open Food Facts</a> (licence ODbL).
+      Score indicatif, pas un avis médical. <a href="#/methode">Comment est-il calculé ?</a></p>`;
+
+  $("#btn-add", v).onclick = () => {
+    basket.add(item);
+    updateBadge();
+    toast("Ajouté au panier");
+  };
+  $("#btn-alt", v).onclick = () => renderAlternatives(product, result);
+}
+
+async function renderAlternatives(product, result) {
+  const box = $("#alternatives");
+  const cat = mostSpecificCategory(product);
+  if (!cat) {
+    box.innerHTML = `<div class="note">Ce produit n'a pas de catégorie dans Open Food Facts : impossible de chercher des équivalents.</div>`;
+    return;
+  }
+  box.innerHTML = `<p><span class="spinner"></span> Recherche de produits similaires…</p>`;
+  let list;
+  try {
+    list = await searchCategory(cat);
+  } catch (e) {
+    box.innerHTML = `<div class="note">${esc(e instanceof OffError ? e.message : "Erreur de recherche.")}</div>`;
+    return;
+  }
+  const base = typeof result.score === "number" ? result.score : 0;
+  const better = list
+    .filter((p) => p.code && p.code !== product.code)
+    .map((p) => ({ p, r: scoreProduct(p) }))
+    .filter(({ r }) => typeof r.score === "number" && r.score >= base + 5 && r.confidence !== "low")
+    .sort((a, b) => b.r.score - a.r.score)
+    .slice(0, 6);
+  const catLabel = cat.replace(/^en:/, "").replace(/-/g, " ");
+  if (!better.length) {
+    box.innerHTML = `<div class="note">Aucun produit nettement mieux noté parmi les ${list.length} plus courants de la catégorie « ${esc(catLabel)} ».</div>`;
+    return;
+  }
+  box.innerHTML = `<h2>Mieux notés dans « ${esc(catLabel)} »</h2>
+    <ul class="items">${better.map(({ p, r }) => itemRow(snapshot(p, r, productName(p)))).join("")}</ul>`;
+}
+
+// ---------- Panier ----------
+
+function renderBasket() {
+  const v = views.basket;
+  const items = basket.all();
+  if (!items.length) {
+    v.innerHTML = `<h1>Mon panier</h1>
+      <div class="empty"><p>Votre panier est vide.</p><p class="muted small">Scannez vos produits et ajoutez-les pour mesurer la charge inflammatoire de vos courses.</p>
+      <a class="btn btn-primary" href="#/scan">Scanner un produit</a></div>`;
+    return;
+  }
+  const b = scoreBasket(items);
+  const order = ["low", "moderate", "high", "very-high"];
+  const dist = order.filter((id) => b.distribution[id]).map((id) => {
+    const g = GRADES.find((x) => x.id === id);
+    return { g, n: b.distribution[id] };
+  });
+  const maxImpact = Math.max(1, ...b.topFactors.map((f) => f.impact));
+
+  v.innerHTML = `
+    <h1>Mon panier</h1>
+    <div class="basket-summary">
+      <div class="score-row">
+        ${gauge(b.score, { dark: true })}
+        <div>
+          <p class="grade-label" style="color:${b.grade.color}">${esc(b.grade.label)}</p>
+          <p class="small" style="margin:.25rem 0 0;color:#d9cfc6">${b.totalQty} produit${b.totalQty > 1 ? "s" : ""} notés · moyenne pondérée par la quantité</p>
+        </div>
+      </div>
+      <div class="distribution" aria-hidden="true">${dist.map(({ g, n }) => `<span style="width:${(n / b.totalQty) * 100}%;background:${g.color}"></span>`).join("")}</div>
+      <div class="legend">${dist.map(({ g, n }) => `<span><i style="background:${g.color}"></i>${esc(g.label)} : ${n}</span>`).join("")}</div>
+    </div>
+
+    ${b.topFactors.length ? `<h2>Ce qui pèse le plus</h2>
+      <ul class="bars">${b.topFactors.map((f) => `<li><span>${esc(f.label)}</span><span class="muted small">${f.products} produit${f.products > 1 ? "s" : ""}</span>
+        <span class="bar"><span style="width:${(f.impact / maxImpact) * 100}%"></span></span></li>`).join("")}</ul>` : ""}
+
+    ${b.worst.length > 1 ? `<h2>À remplacer en priorité</h2><ul class="items">${b.worst.map((i) => itemRow(i)).join("")}</ul>` : ""}
+
+    <div class="section-head"><h2>Tous les produits (${items.length})</h2><button class="link small" id="btn-clear">Vider le panier</button></div>
+    <ul class="items" id="basket-items">${items.map((i) => itemRow(i, { withQty: true })).join("")}</ul>`;
+
+  $("#basket-items", v).onclick = (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const code = btn.closest("[data-code]").dataset.code;
+    const it = basket.all().find((i) => i.code === code);
+    basket.setQty(code, (it.qty || 1) + (btn.dataset.act === "inc" ? 1 : -1));
+    updateBadge();
+    renderBasket();
+  };
+  $("#btn-clear", v).onclick = () => {
+    if (confirm("Vider le panier ?")) { basket.clear(); updateBadge(); renderBasket(); }
+  };
+}
+
+// ---------- Liste de référence ----------
+
+let listFilter = "all";
+let listQuery = "";
+
+function renderList() {
+  const v = views.list;
+  const q = listQuery.trim().toLowerCase();
+  const match = (...txt) => !q || txt.join(" ").toLowerCase().includes(q);
+  const want = (kind) => listFilter === "all" || listFilter === kind;
+
+  const additives = ADDITIVE_RULES.filter((r) => want("pro") && match(r.name, r.codes.join(" "), r.why));
+  const ingredients = INGREDIENT_RULES.filter((r) => want(r.kind) && match(r.label, r.why));
+  const nutrients = NUTRIENT_RULES.filter((r) => want(r.kind) && match(r.label, r.why));
+  const dii = DII.filter((d) => want(d.value > 0 ? "pro" : "anti") && match(d.name));
+  const edipPro = want("pro") ? EDIP.pro.filter((x) => match(x)) : [];
+  const edipAnti = want("anti") ? EDIP.anti.filter((x) => match(x)) : [];
+  const maxAbs = Math.max(...DII.map((d) => Math.abs(d.value)));
+
+  const refItem = (title, kind, body, src) => `<li><div class="ref-head"><span>${esc(title)}</span>
+      <span class="tag ${kind}">${kind === "pro" ? "pro-inflammatoire" : "anti-inflammatoire"}</span></div>
+      <p>${esc(body)}</p>${src ? sourceLink(src) : ""}</li>`;
+
+  v.innerHTML = `
+    <h1>Liste pro- et anti-inflammatoire</h1>
+    <p class="muted small">Ce que Braise repère dans les produits, et les deux grandes références scientifiques sur lesquelles il s'appuie.</p>
+    <input type="search" id="list-q" placeholder="Rechercher (ex. E471, sucre, curcuma…)" value="${esc(listQuery)}" aria-label="Rechercher dans la liste">
+    <div class="chips" role="group" aria-label="Filtrer">
+      ${[["all", "Tout"], ["pro", "Pro-inflammatoires"], ["anti", "Anti-inflammatoires"]].map(([id, l]) =>
+        `<button class="chip" data-f="${id}" aria-pressed="${listFilter === id}">${l}</button>`).join("")}
+    </div>
+
+    ${additives.length ? `<h2>Additifs à surveiller</h2><ul class="ref">${additives.map((r) =>
+      refItem(`${r.name} — ${r.codes.map((c) => c.toUpperCase()).join(", ")}`, "pro", r.why, r.source)).join("")}</ul>` : ""}
+
+    ${ingredients.length || nutrients.length ? `<h2>Ingrédients et nutriments repérés</h2><ul class="ref">
+      ${nutrients.map((r) => refItem(r.label, r.kind, r.why, r.source)).join("")}
+      ${ingredients.map((r) => refItem(r.label, r.kind, r.why, r.source)).join("")}</ul>` : ""}
+
+    ${edipPro.length || edipAnti.length ? `<h2>Groupes d'aliments (EDIP)</h2>
+      <div class="cols">
+        ${edipPro.length ? `<div><h3 style="color:var(--very-high)">Pro-inflammatoires</h3><ul>${edipPro.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "<div></div>"}
+        ${edipAnti.length ? `<div><h3 style="color:var(--low)">Anti-inflammatoires</h3><ul>${edipAnti.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+      </div>
+      <p class="muted small">${esc(EDIP.note)}</p>${sourceLink("edip")}` : ""}
+
+    ${dii.length ? `<h2>Nutriments et composés (DII)</h2>
+      <p class="muted small">Score d'effet de chaque paramètre : à droite, pro-inflammatoire ; à gauche, anti-inflammatoire.</p>
+      <ul class="dii">${dii.map((d) => {
+        const w = (Math.abs(d.value) / maxAbs) * 50;
+        const pos = d.value > 0 ? `left:50%;width:${w}%;background:var(--very-high)` : `left:${50 - w}%;width:${w}%;background:var(--low)`;
+        return `<li><span>${esc(d.name)}</span><span class="track"><span style="${pos}"></span></span>
+          <span class="val">${(d.value > 0 ? "+" : "") + d.value.toFixed(3).replace(".", ",")}</span></li>`;
+      }).join("")}</ul>
+      <p class="muted small">Valeurs recopiées de l'article ; à vérifier dans son tableau avant tout usage sérieux.</p>${sourceLink("dii")}` : ""}
+
+    ${!additives.length && !ingredients.length && !nutrients.length && !dii.length && !edipPro.length && !edipAnti.length
+      ? `<p class="muted">Aucun résultat pour « ${esc(listQuery)} ».</p>` : ""}`;
+
+  const input = $("#list-q", v);
+  input.oninput = () => {
+    listQuery = input.value;
+    const pos = input.selectionStart;
+    renderList();
+    const again = $("#list-q", views.list);
+    again.focus();
+    again.setSelectionRange(pos, pos);
+  };
+  v.querySelectorAll(".chip").forEach((c) => {
+    c.onclick = () => { listFilter = c.dataset.f; renderList(); };
+  });
+}
+
+// ---------- Méthode ----------
+
+function renderAbout() {
+  const v = views.about;
+  v.innerHTML = `
+    <h1>Comment le score est calculé</h1>
+    <p>Chaque produit part de <strong>${BASE_SCORE} points</strong>, puis gagne ou perd des points selon quatre familles de critères. Le résultat est borné entre 0 et 100 : <strong>plus il est haut, plus la charge inflammatoire est faible.</strong></p>
+    <h2>1. Nutriments (pour 100 g)</h2>
+    <ul>${NUTRIENT_RULES.map((r) => `<li><strong>${esc(r.label)}</strong> : ${r.kind === "pro" ? "jusqu'à −" : "jusqu'à +"}${r.max} points
+      (de ${r.lo} à ${r.hi} ${esc(r.unit)}${r.loDrink !== undefined ? `, de ${r.loDrink} à ${r.hiDrink} ${esc(r.unit)} pour les boissons` : ""}).</li>`).join("")}
+      <li><strong>Acides gras trans</strong> ou huile hydrogénée : −10 points.</li></ul>
+    <p class="muted small">Les directions et l'ordre d'importance suivent le Dietary Inflammatory Index. Pénalité « graisses saturées » divisée par deux si elles font moins de 20 % des graisses (huile d'olive, noix…).</p>
+    <h2>2. Degré de transformation (NOVA)</h2>
+    <ul>${Object.entries(NOVA_RULES).map(([k, r]) => `<li>${esc(r.label)} : ${r.delta > 0 ? "+" : r.delta < 0 ? "−" : "±"}${Math.abs(r.delta)}</li>`).join("")}</ul>
+    <h2>3. Additifs</h2>
+    <p>${ADDITIVE_RULES.length} familles d'additifs étudiées pour leurs effets sur l'intestin ou l'inflammation, de −3 à −6 points chacune, ${ADDITIVES_CAP} au maximum. Détail dans l'onglet <a href="#/liste">Liste</a>.</p>
+    <h2>4. Ingrédients</h2>
+    <p>La liste d'ingrédients est lue pour repérer des groupes d'aliments : charcuterie, sirops de sucre, farine raffinée… (jusqu'à ${INGREDIENTS_PRO_CAP}) et céréales complètes, légumineuses, poissons gras, épices… (jusqu'à +${INGREDIENTS_ANTI_CAP}).</p>
+    <h2>Le panier</h2>
+    <p>Le score du panier est la moyenne des scores de ses produits, pondérée par leur quantité. Braise indique aussi les facteurs qui reviennent le plus et les produits à remplacer en priorité.</p>
+    <h2>Niveaux</h2>
+    <ul>${GRADES.map((g) => `<li><span style="color:${g.color};font-weight:700">${esc(g.label)}</span> : ${g.min} et plus</li>`).join("")}</ul>
+    <div class="note">
+      <p><strong>Limites.</strong> Ce score est une heuristique personnelle, construite à partir de publications scientifiques, mais il n'a pas été validé contre des mesures biologiques (CRP, IL-6…). Il note des produits isolés, alors que l'inflammation dépend de l'alimentation dans son ensemble, des quantités, du sommeil, de l'activité physique…</p>
+      <p>Ce n'est pas un dispositif médical et ne remplace pas l'avis d'un professionnel de santé.</p>
+    </div>
+    <h2>Sources</h2>
+    <ul class="small">${Object.values(SOURCES).map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join("")}</ul>
+    <h2>Crédits</h2>
+    <p class="small muted">Données produits : <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, base collaborative sous licence ODbL.
+      Lecture des codes-barres : ZXing (licence Apache 2.0) quand le navigateur n'a pas de lecteur intégré.
+      Vos données (panier, historique) restent sur cet appareil.</p>`;
+}
+
+// ---------- Navigation ----------
+
+function route() {
+  const h = location.hash || "#/scan";
+  let name = "scan";
+  let code = null;
+  if (h.startsWith("#/p/")) { name = "product"; code = cleanBarcode(h.slice(4)); }
+  else if (h === "#/panier") name = "basket";
+  else if (h === "#/liste") name = "list";
+  else if (h === "#/methode") name = "about";
+
+  if (name !== "scan" && scanner.running) scanner.stop();
+  for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
+  const tab = { scan: "scan", product: "scan", basket: "basket", list: "list", about: "about" }[name];
+  document.querySelectorAll(".tabbar a").forEach((a) => {
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+
+  if (name === "scan") renderScan();
+  if (name === "product") renderProduct(code);
+  if (name === "basket") renderBasket();
+  if (name === "list") renderList();
+  if (name === "about") renderAbout();
+  window.scrollTo(0, 0);
+}
+
+// ---------- Démarrage ----------
+
+$("#btn-camera").onclick = () => scanner.start();
+$("#btn-stop").onclick = () => scanner.stop();
+$("#manual-form").onsubmit = (e) => {
+  e.preventDefault();
+  const code = cleanBarcode($("#manual-code").value);
+  if (code.length < 6) {
+    const s = $("#scan-status");
+    s.className = "status error";
+    s.textContent = "Ce code-barres semble incomplet.";
+    return;
+  }
+  $("#manual-code").value = "";
+  location.hash = `#/p/${code}`;
+};
+$("#btn-clear-history").onclick = () => { history.clear(); renderScan(); };
+
+window.addEventListener("hashchange", route);
+updateBadge();
+route();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
